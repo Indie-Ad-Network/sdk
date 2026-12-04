@@ -69,9 +69,8 @@ typedef NS_ENUM(NSInteger, IndieAdsOpenIn) {
 @property (nonatomic, copy, nullable) NSString* reportUrl;
 /// Where the share of this game's ad slots is asked (the ingest's /mix), or nil for the catalogue's own word.
 @property (nonatomic, copy, nullable) NSString* mixUrl;
-/// The network's public key, or nil for the one in the shipped catalogue. With a key the server's catalogue is used only
-/// if the network signed it: someone between the player and the server can't serve ads of their own.
-@property (nonatomic, copy, nullable) NSString* catalogueKey;
+/// Ignored (0.7.2 on): the catalogue is checked with the network's key, built into the SDK. Delete this line.
+@property (nonatomic, copy, nullable) NSString* catalogueKey __attribute__((deprecated("Ignored: the network's key is built into the SDK (0.7.2 on). Delete this line.")));
 @property (nonatomic, copy) NSArray<IndieAdPlacement*>* placements;
 /// Is the game muted? An ad starts silent if so. setMuted: changes it later.
 @property (nonatomic) BOOL muted;

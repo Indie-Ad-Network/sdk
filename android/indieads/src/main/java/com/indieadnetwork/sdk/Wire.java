@@ -53,7 +53,6 @@ final class Wire {
         json.append(",\"ingest\":").append(quote(config.ingestUrl));
         json.append(",\"reports\":").append(quote(config.reportUrl));
         json.append(",\"mix\":").append(quote(config.mixUrl));
-        json.append(",\"signedBy\":").append(quote(config.catalogueKey));
         json.append(",\"age\":").append(config.age > 0 ? Integer.toString(config.age) : "null");
         json.append(",\"test\":").append(config.test);
         json.append(",\"consent\":").append(config.consent);

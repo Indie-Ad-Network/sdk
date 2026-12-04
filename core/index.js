@@ -55,9 +55,8 @@
 // studios this host's owes showings.
 //
 // Every address is https: one that's http (but for this machine's own, a developer's) is not asked, and said so in
-// the console. `signedBy: '<the network's public key>'` takes the server's catalogue only with the network's
-// signature on it (catalogue.js): the key is the dashboard's to give, under Network. Left out, the key is the one in
-// the catalogue shipped with the game, if that has one (`signedBy`, which a signing server writes into what it serves).
+// the console. The server's catalogue is taken only with the network's signature on it: its key is built in
+// (catalogue.js NETWORK_KEYS), and nothing a game says changes it. `signedBy`, which set it before 0.7.2, is ignored.
 //
 // `catalogue` is the server's URL, or [the server's, one shipped with the game] (its URL, or
 // the object itself; catalogue.js says in what order they're used), or the catalogue itself as an object.
@@ -150,10 +149,8 @@ export function createIndieAds({ host, rating = null, catalogue, placements = {}
     if (flagUrl) Promise.resolve().then(() => fetch(flagUrl, { method: 'POST', body: JSON.stringify({ v: VERSION, sdk: SDK, os, lang: locale, ...about, ...test() && { test: true } }), headers: { 'content-type': 'text/plain' }, keepalive: true })).catch(() => { /* offline: it isn't told */ });
   };
   const [url, fallback] = [catalogue].flat();
-  // The network's key: the game's word, or the one in the catalogue it shipped with (a signed server puts its public key in
-  // every catalogue it serves, so a copy taken for shipping brings it). Never the one in a catalogue just fetched: that's the thing in doubt.
-  const key = signedBy ?? (typeof fallback?.signedBy === 'string' && fallback.apps ? fallback.signedBy : null);
-  const loaded = catalogue?.apps ? Promise.resolve(validate(catalogue)) : loadCatalogue({ url: asks(String(url), { host, sdk: SDK }), fallback: fallback?.apps ? fallback : fallback && String(fallback), fetch, storage, signedBy: key });
+  if (signedBy != null) console.warn('[indie-ads] signedBy is ignored: the network\'s key is built in (0.7.2 on). Leave it out.');
+  const loaded = catalogue?.apps ? Promise.resolve(validate(catalogue)) : loadCatalogue({ url: asks(String(url), { host, sdk: SDK }), fallback: fallback?.apps ? fallback : fallback && String(fallback), fetch, storage });
   loaded.then(cat => cat.dropped.forEach(d => console.warn(`[indie-ads] dropped ${d}`)));
   // beside what a creative plays: what dresses its end card, with the button's picture for this store and not the other's
   const dressing = c => filesOf(c).filter(([field, url]) => url && (field.startsWith('endCard.') || field === 'endCardCta.image' || field === `storeButton.${os}`));

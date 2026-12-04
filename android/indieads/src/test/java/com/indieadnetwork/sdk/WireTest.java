@@ -36,7 +36,7 @@ public class WireTest {
         c.shippedCatalogueJson = "{\"version\":1}";
         c.language = "fr";
         assertEquals("{\"key\":\"k1\",\"lang\":\"fr\",\"host\":\"mygame\",\"rating\":null,\"os\":\"android\","
-                + "\"catalogue\":\"https://indieadnetwork.com/catalogue.json\",\"ingest\":null,\"reports\":null,\"mix\":null,\"signedBy\":null,"
+                + "\"catalogue\":\"https://indieadnetwork.com/catalogue.json\",\"ingest\":null,\"reports\":null,\"mix\":null,"
                 + "\"age\":12,\"test\":false,\"consent\":true,\"wide\":true,\"placements\":{"
                 + "\"FreeCoins\":{\"format\":\"rewarded\",\"maxSecs\":30,\"reward\":\"100 coins\"},"
                 + "\"LevelEnd\":{\"format\":\"interstitial\",\"maxSecs\":30,\"minSecs\":2.5,\"skipAfter\":5},"

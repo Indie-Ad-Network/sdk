@@ -9,7 +9,7 @@ The package's player (`core/`, as one page: `Runtime/Resources/IndieAdsPlayer.ht
 Add the package by its git URL. In Unity: Window → Package Manager → **+** → *Add package from git URL…*, and paste:
 
 ```
-https://github.com/Indie-Ad-Network/sdk.git?path=/unity#v0.7.1
+https://github.com/Indie-Ad-Network/sdk.git?path=/unity#v0.7.2
 ```
 
 What follows the `#` is the release (`CHANGELOG.md` has each): it's how a game stays on the version it was tested with. Then:
@@ -27,7 +27,6 @@ IndieAds.Init(new IndieAdsConfig {
     // reportUrl: where a player's report of an ad goes; left out, /flag beside ingestUrl. A development build with no
     // ingestUrl can set it ("https://play.example.com/flag") to see its test reports arrive, kept apart on the dashboard
     mixUrl = "https://play.example.com/mix",       // who is owed what, or null for the catalogue's own word
-    // catalogueKey: the network's public key. Left out, it's the one in the catalogue you ship (step 2), if the server signs
     language = () => MyGame.LanguageCode,           // if the game has a language setting; left out, the device's
     placements = new[] {
         new IndieAdPlacement { id = "FreeCoins" },
@@ -126,6 +125,7 @@ For the ads themselves, see [Creatives](../CREATIVES.md) and the [playable kit](
 - **A playable can't speak for the page.** It runs in a sandboxed frame, and though a frame can reach `postMessage` on Android, the game acts only on messages carrying a key made for each page and given to the page alone; on iOS only the page's own frame is heard at all.
 - **A "More games" button of your own**: `IndieAds.ShowMoreGames()` opens the network's page of the games yours shows the ads of (the page an ad's ⓘ leads to) in the device's browser; `IndieAds.ShowMoreGames(IndieAdsOpenIn.Game)` opens it in a web view over your game, which the page's own ✕ (or the back button) closes. `IndieAds.GetMoreGamesURL()` is the address alone, to open your own way. All three have nothing until the catalogue is in, a moment after `Init`, and for a player you've said is under 13 (`age`): show the button when `GetMoreGamesURL()` isn't null.
 - **In the Editor there is no web view, so a stand-in plays** (0.6.3 on; `Runtime/EditorAds.cs`). In Play mode `Show` answers true and an ad goes up over the Game view: one of the catalogue's videos, the real file, played by Unity's own VideoPlayer, shown as its creative asks (its end card's art, where its store button sits and the picture of it, a pulse, a card of its own, a fade, a loop, when a tap opens the store), with the countdown, the close and the store button drawn by the stand-in. `Demand`, `Wants`, the callbacks, `OnShown`/`OnHidden` and `OnEvent` come as on a phone, so a game's own code can be tried. Two buttons under its label are for testing: the ad's end now, and "nothing was shown". Opt-in endcard settings also select large or compact actions, their fixed 0.5-second fade, matching-orientation art and the unified countdown/Skip/close control with its minimum ending time. It is not the player: no playables, no blur behind a video that doesn't fill the screen, no WebP pictures (Unity reads JPEG and PNG), no caps, resting or languages, the share is the catalogue's with nothing owed, and nothing is sent to the ingest. With no video that fits, a rewarded placement gets a card that counts down and an interstitial shows nothing. The game's own controls under it still take clicks, as they don't on a device. It needs the Video, IMGUI and UnityWebRequest modules (Image Conversion for pictures), which a new project has; without them the Editor is as before, `Show` false. Nothing of it is in a build.
+- **The Editor checks your settings as a device takes them.** In Play mode the stand-in reads the catalogue as a phone does: the server's only over https and signed with the network's key, built into the package (there's nothing to set); else the one shipped. What a device would do differently from what you meant is in the Console as `[IndieAds] Editor check:`, an error where a release build would show fewer ads or none (a catalogue that isn't signed by the network, a `host` the catalogue or the mix doesn't know, an address that isn't https), a warning where it would count or check less (no shipped catalogue, no `ingestUrl`, `test` on). With nothing to say, it says so in one line. A game with errors there will have the same problem on a phone.
 - **Trying the ads out**: `IndieAdsConfig.test`, or `IndieAds.SetTest(true)` from a debug menu, plays the game's own ads too, games that are resting, and past a creative's daily cap. Nothing it shows is sent to the ingest, so it never counts in what studios owe each other. Never turn it on in a player's game.
 - After a change to `core/` or `web/`: `node tools/build-player.mjs`, and commit the page it writes.
 

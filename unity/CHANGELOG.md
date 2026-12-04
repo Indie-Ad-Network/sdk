@@ -6,6 +6,18 @@ The repository has one version, [Semantic Versioning](https://semver.org), and a
 
 Two numbers are not this one, and change only when a format does: `VERSION` in `core/wire.js` (what games send the ingest) and the catalogue's `version`. Games already released go on sending and reading the old ones.
 
+## [0.7.2] - 2026-12-04
+
+### Deprecated
+- **`catalogueKey`** (Unity, Android and iOS `IndieAdsConfig`) and **`signedBy`** (the web's `createIndieAds`) are ignored: setting one is a compiler warning (Unity, Android, iOS) or a console warning (web) that says to delete the line. The catalogue shipped with a game no longer gives the key either. They go in a later release that may break a game.
+
+### Changed
+- **The catalogue is checked with the network's key, built in** (`core/catalogue.js` `NETWORK_KEYS`), on every platform: a game takes the server's catalogue only with the network's signature, and nothing it says changes the key, so there's none for a developer to set or get wrong. A list, so a key to come can ship a release before the server signs with it; the server's deploy checks that what it serves verifies with a key each release has built in. A catalogue from any other server isn't signed by the network, and isn't taken.
+
+### Added
+- **The Editor checks a game's settings as a device would take them** (Play mode, `EditorAds.cs`). It says, as `[IndieAds] Editor check:` errors, what would leave a release build with fewer ads or none: a server catalogue that isn't signed with the network's key (and then, as a device does, it goes by the shipped catalogue alone), saying whether `catalogueUrl` isn't the network's or the package is older than the key; a `host` that isn't a game in the catalogue, or one the `mixUrl` doesn't know; and a catalogue, ingest or mix address that isn't https. As warnings: no shipped catalogue, or one signed with another key; no `ingestUrl`, or one that can't be reached (asked with OPTIONS, so nothing is counted); and `test` on. All good, it says so in one line. Each is said once for the same settings. The signature is checked as the player checks it (ECDSA P-256 over the catalogue's text) by `IndieAdsSignature.cs`, compiled only in the Editor, with the same built-in keys.
+- **The Editor's stand-in shows a player under 13 only games fit for one** (`age`), as a device does, and has no More games page for them.
+
 ## [0.7.1] - 2026-11-27
 
 ### Added

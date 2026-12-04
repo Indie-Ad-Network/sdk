@@ -7,9 +7,9 @@
 // every ad down. The last good copy is kept, for when there's no network.
 //
 // Whose catalogue it is. Everything is asked for over https and nothing over http (`secure`): the
-// catalogue, and each file, picture and link it names. And a game that knows the network's public
-// key (`signedBy`) takes a catalogue from the server only with the network's signature on it (the
-// ingest's, in the header SIGNATURE), so whoever can stand between a player
+// catalogue, and each file, picture and link it names. And a game takes a catalogue from the server
+// only with the network's signature on it (the ingest's, in the header SIGNATURE), checked with the
+// network's public key, built in (NETWORK_KEYS), so whoever can stand between a player
 // and the server, false certificate and all, still can't hand the game ads of their own: what
 // isn't signed is as if the server hadn't answered. The catalogue names each creative's file by
 // its sha256 (cache.js checks it), so the signature covers those too.
@@ -95,6 +95,12 @@ export function secure(url, base = globalThis.location?.href) {
 // SHA-256, which every web view a game runs in has (the oldest have no Ed25519). `key` is the public point (65 bytes)
 // and `sig` r and s (64), each in base64 or base64url. No WebCrypto here (a page not served securely): not signed.
 export const SIGNATURE = 'x-catalogue-signature';
+// The network's server, and the public half of the key it signs its catalogue with (its CATALOGUE_KEY). A game takes the
+// server's catalogue only with one of these signatures: they're built in, and nothing a game says changes them, so there's
+// no key for its developer to set or get wrong. A list, so a key to come can ship a release before the server signs with
+// it. The server's deploy checks that what it serves verifies with a key each release has (server: tools/released.mjs).
+export const NETWORK = 'https://indieadnetwork.com';
+export const NETWORK_KEYS = Object.freeze(['BINXQoB3q0_hos1RhGRN5PbuALskZmDsaYb4WgJ3pIksbbQMiX3eA6wuWeqJ1OljDvAPbqbwZ68GzSQR1mGiazM']);
 const bytes = s => Uint8Array.from(atob(String(s).trim().replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
 export async function signedBy(key, text, sig) {
   try {
@@ -154,8 +160,8 @@ export const within = (promise, ms) => new Promise(ok => {
 });
 
 // The catalogue, from the first of these that has one with something in it:
-//   `url`       the server's; what it gives is kept in `storage`. With `signedBy` (the network's public key), only
-//               if it's signed by it; and nothing is asked of a server that isn't https
+//   `url`       the server's; what it gives is kept in `storage`. Only if it's signed with one of `keys` (the
+//               network's: another is for the tests alone); and nothing is asked of a server that isn't https
 //   that copy   so a player offline has the last one fetched, not an older one (its signature kept and checked with it)
 //   `fallback`  one that shipped with the game, for a first run with no server: its URL, or the
 //               catalogue itself as an object (its paths are then read against `url`)
@@ -165,17 +171,18 @@ export const within = (promise, ms) => new Promise(ok => {
 // is kept all the same, for next time. Never rejects: at worst, an empty catalogue.
 import { OURS } from './keys.js';
 const KEY = OURS + 'catalogue';
-export async function loadCatalogue({ url, fallback = null, fetch, storage, signedBy: key = null, timeout = 4000, patience = 1500 }) {
+export async function loadCatalogue({ url, fallback = null, fetch, storage, keys = NETWORK_KEYS, timeout = 4000, patience = 1500 }) {
   const warn = why => { console.warn(`[indie-ads] ${why}`); return null; };
-  // `sign`: the server's, which must be the network's if the game knows its key; a file shipped with the game is the game's own
+  const verified = async (text, sig) => { for (const k of keys) if (await signedBy(k, text, sig)) return true; return false; };
+  // `sign`: the server's, which must be the network's; a file shipped with the game is the game's own
   const get = async (from, sign) => {
     if (!secure(from)) return warn(`the catalogue isn't asked for over http (${from})`);
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), timeout);
     try {
       const res = await fetch(from, { cache: 'no-cache', signal: stop.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const text = await res.text(), sig = sign && key ? res.headers?.get(SIGNATURE) ?? '' : null;
-      if (sig != null && !await signedBy(key, text, sig)) return warn("the server's catalogue isn't signed by the network: not used");
+      const text = await res.text(), sig = sign ? res.headers?.get(SIGNATURE) ?? '' : null;
+      if (sig != null && !await verified(text, sig)) return warn("the server's catalogue isn't signed by the network: not used");
       const cat = validate(JSON.parse(text), from);
       return cat.creatives.length ? { cat, text, sig } : null;   // an emptied file doesn't count
     } catch { return null; } finally { clearTimeout(timer); }
@@ -184,7 +191,7 @@ export async function loadCatalogue({ url, fallback = null, fetch, storage, sign
   let kept = null;
   try {
     const text = storage.getItem(KEY), from = storage.getItem(`${KEY}.url`);
-    if (text && secure(from) && (!key || await signedBy(key, text, storage.getItem(`${KEY}.sig`) ?? ''))) kept = full(validate(JSON.parse(text), from));
+    if (text && secure(from) && await verified(text, storage.getItem(`${KEY}.sig`) ?? '')) kept = full(validate(JSON.parse(text), from));
   } catch { /* no copy */ }
   const shipped = fallback?.apps ? full(validate(fallback, url)) : null, here = kept ?? shipped;
   const asked = get(url, true).then(got => {

@@ -23,11 +23,8 @@ public final class IndieAdsConfig {
     public String reportUrl;
     /** Where the share of this game's ad slots is asked (the ingest's /mix), or null for the catalogue's own word. */
     public String mixUrl;
-    /**
-     * The network's public key, or null for the one in the shipped catalogue (a signing server writes its key into every
-     * catalogue it serves, as "signedBy"). With a key the server's catalogue is used only if the network signed it:
-     * someone between the player and the server can't serve ads of their own.
-     */
+    /** @deprecated Ignored (0.7.2 on): the catalogue is checked with the network's key, built into the SDK. Delete this line. */
+    @Deprecated
     public String catalogueKey;
     public IndieAdPlacement[] placements;
     /** Is the game muted? An ad starts silent if so. IndieAds.setMuted changes it later. */
@@ -75,7 +72,6 @@ public final class IndieAdsConfig {
         c.ingestUrl = ingestUrl;
         c.reportUrl = reportUrl;
         c.mixUrl = mixUrl;
-        c.catalogueKey = catalogueKey;
         if (placements != null) {
             c.placements = new IndieAdPlacement[placements.length];
             for (int i = 0; i < placements.length; i++) c.placements[i] = placements[i].copy();

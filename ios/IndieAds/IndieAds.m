@@ -3,7 +3,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import "IndieAdsPrivate.h"
 
-static NSString* const kVersion = @"0.7.1";
+static NSString* const kVersion = @"0.7.2";
 
 #define IALog(...) do { if (self.config.log) NSLog(@"[IndieAds] " __VA_ARGS__); } while (0)
 
@@ -77,7 +77,6 @@ static NSString* const kVersion = @"0.7.1";
     c.ingestUrl = self.ingestUrl;
     c.reportUrl = self.reportUrl;
     c.mixUrl = self.mixUrl;
-    c.catalogueKey = self.catalogueKey;
     c.placements = [[NSArray alloc] initWithArray:self.placements copyItems:YES];
     c.muted = self.muted;
     c.language = self.language;
@@ -187,7 +186,6 @@ static NSString* const kVersion = @"0.7.1";
     [json appendFormat:@",\"ingest\":%@", [self quote:config.ingestUrl]];
     [json appendFormat:@",\"reports\":%@", [self quote:config.reportUrl]];
     [json appendFormat:@",\"mix\":%@", [self quote:config.mixUrl]];
-    [json appendFormat:@",\"signedBy\":%@", [self quote:config.catalogueKey]];
     [json appendFormat:@",\"age\":%@", config.age > 0 ? [NSString stringWithFormat:@"%ld", (long)config.age] : @"null"];
     [json appendFormat:@",\"test\":%@", config.test ? @"true" : @"false"];
     [json appendFormat:@",\"consent\":%@", config.consent ? @"true" : @"false"];

@@ -56,9 +56,8 @@ namespace IndieAdNetwork
 		public string reportUrl;
 		/// Where the share of this game's ad slots is asked (the ingest's /mix), or null for the catalogue's own word.
 		public string mixUrl;
-		/// The network's public key, or null for the one in the catalogue shipped with the game (Resources/indie-ads-catalogue.json:
-		/// a signing server writes its key into every catalogue it serves, as "signedBy"). With a key the server's catalogue is
-		/// used only if the network signed it: someone between the player and the server can't serve ads of their own.
+		/// Ignored (0.7.2 on): the catalogue is checked with the network's key, built into the package, and nothing a game says changes it.
+		[Obsolete("Ignored: the network's key is built into the package (0.7.2 on). Delete this line.")]
 		public string catalogueKey;
 		public IndieAdPlacement[] placements;
 		/// The web view to play in, if not the package's own (NativeWebView); called whenever one is needed.
@@ -664,7 +663,6 @@ namespace IndieAdNetwork
 			json.Append(",\"ingest\":").Append(Quote(config.ingestUrl));
 			json.Append(",\"reports\":").Append(Quote(config.reportUrl));
 			json.Append(",\"mix\":").Append(Quote(config.mixUrl));
-			json.Append(",\"signedBy\":").Append(Quote(config.catalogueKey));
 			json.Append(",\"age\":").Append(config.age > 0 ? config.age.ToString() : "null");
 			json.Append(",\"test\":").Append(config.test ? "true" : "false");
 			json.Append(",\"consent\":").Append(config.consent ? "true" : "false");

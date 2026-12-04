@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using IndieAdNetwork;
@@ -335,6 +336,38 @@ static class Program
             UnityEngine.Random.value = 0f;
             Reset();
         }
+        Signatures();
         Console.WriteLine($"Unity lifecycle harness: {checks} checks passed.");
+    }
+
+    // The Editor's check of the catalogue's signature (IndieAdsSignature.cs), as a device's (core/catalogue.js signedBy) decides it.
+    static void Signatures()
+    {
+        // made by WebCrypto, as the server signs and the player checks: base64url, and base64 the same
+        const string key = "BJOnogn9pVVF8y18O995xI9P_5z-g6ej0nyaS0Wf35OjA27anF04GrrIyNxv5fFNqS5KKkyVXSvSv0dOx5lO_Jw";
+        const string text = "{\"version\":2,\"apps\":{\"mygame\":{\"name\":\"My Game ✓\"}},\"creatives\":[]}";
+        const string sig = "XN9mH7T6enEeEUqsGPpeIaQ6ygvFWLmBe4jPAH_KJUTOzf_H4BVhqzC6BqgQZkG_dLRkS-_nkl68-TdT29i5Fg";
+        Check(IndieAdsSignature.SignedBy(key, text, sig), "WebCrypto's signature refused");
+        Check(IndieAdsSignature.SignedBy(key, text, "XN9mH7T6enEeEUqsGPpeIaQ6ygvFWLmBe4jPAH/KJUTOzf/H4BVhqzC6BqgQZkG/dLRkS+/nkl68+TdT29i5Fg=="), "the same in base64 refused");
+        Check(!IndieAdsSignature.SignedBy(key, text.Replace("✓", "x"), sig), "another text taken");
+        Check(!IndieAdsSignature.SignedBy(key, text, sig.Substring(0, 85) + (sig[85] == 'A' ? "B" : "A")), "another signature taken");
+        Check(!IndieAdsSignature.SignedBy(key, text, "") && !IndieAdsSignature.SignedBy(key, text, null) && !IndieAdsSignature.SignedBy(null, text, sig), "nothing taken for a signature or a key");
+        Check(!IndieAdsSignature.SignedBy("not a key!", text, sig) && !IndieAdsSignature.SignedBy(sig, text, sig), "a signature, or nothing, taken for a key");
+        Check(!IndieAdsSignature.SignedBy("B" + key.Substring(1, 42) + (key[43] == 'A' ? "B" : "A") + key.Substring(44), text, sig), "a point off the curve taken for a key");
+        Check(IndieAdsSignature.SignedByAny(new[] { "not a key", key }, text, sig) && !IndieAdsSignature.SignedByAny(IndieAdsSignature.NetworkKeys, text, sig), "any of the keys, and only those");
+        // and against .NET's own, many times: keys and signatures of every shape (leading zeros, high bits)
+        var rng = new System.Random(7);
+        for (int i = 0; i < 40; i++)
+        {
+            using var ec = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+            var q = ec.ExportParameters(false).Q;
+            string pub = Convert.ToBase64String(new byte[] { 4 }.Concat(q.X).Concat(q.Y).ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            var bytes = new byte[rng.Next(0, 300)];
+            rng.NextBytes(bytes);
+            string said = Convert.ToBase64String(bytes);
+            string signed = Convert.ToBase64String(ec.SignData(System.Text.Encoding.UTF8.GetBytes(said), System.Security.Cryptography.HashAlgorithmName.SHA256));
+            Check(IndieAdsSignature.SignedBy(pub, said, signed), ".NET's signature refused");
+            Check(!IndieAdsSignature.SignedBy(key, said, signed), "another key's signature taken");
+        }
     }
 }

@@ -26,6 +26,11 @@ namespace IndieAdNetwork
 	/// card that counts down, as a phone with no ad ready does, and an interstitial nothing.
 	/// Two buttons under its label are for whoever is testing: the ad's end now, and "nothing was shown".
 	///
+	/// It takes the catalogue as a device does, and says so where that isn't what the game meant (Fetch): the server's only
+	/// over https and with the network's signature where the game knows its key, else the one shipped; the game's id in it;
+	/// the ingest and the mix there to be reached, and the mix knowing the game; test mode on. A player the game says is
+	/// under 13 is shown only games fit for one. So a setting that would leave a release build with no ads fails here first.
+	///
 	/// Compiled only in the Editor, and only where the Video, IMGUI and UnityWebRequest modules are in the project
 	/// (pictures need Image Conversion too).
 	/// IndieAds takes it where neither the game's own web view nor NativeWebView is to be had (IndieAds.EnsurePage).
@@ -126,9 +131,16 @@ namespace IndieAdNetwork
 
 		// ---- the catalogue ----
 
-		string key, host, rating, catalogueUrl;
+		string key, host, rating, catalogueUrl, ingestUrl, mixUrl;
+		int age;
 		bool test, loading;
-		Dictionary<string, object> placements, catalogue;
+		Dictionary<string, object> placements, catalogue, shipped;
+		const int Child = 13;   // core/pick.js CHILD: a player under it is shown only games fit for one
+		bool Under13 => age > 0 && age < Child;
+		const string SignatureHeader = "x-catalogue-signature";   // core/catalogue.js SIGNATURE
+		const int CheckWait = 6;   // seconds each address the check asks is waited on
+		readonly List<string> errors = new List<string>(), warnings = new List<string>();   // what the check found
+		static string checkedFor;   // the settings last checked, so a page made again doesn't ask and say it all twice
 
 		void Begin(Dictionary<string, object> config)
 		{
@@ -136,49 +148,175 @@ namespace IndieAdNetwork
 			host = Json.Str(config, "host");
 			rating = Json.Str(config, "rating");
 			catalogueUrl = Json.Str(config, "catalogue");
+			ingestUrl = Json.Str(config, "ingest");
+			mixUrl = Json.Str(config, "mix");
+			age = (int)Json.Num(config, "age", 0);
 			test = Json.Bool(config, "test");
 			placements = Json.Dict(config, "placements") ?? new Dictionary<string, object>();
-			catalogue = Json.Dict(config, "shipped");
+			Dictionary<string, object> given = Json.Dict(config, "shipped");
+			shipped = Json.Dict(given, "apps") != null ? given : null;
+			catalogue = shipped;
 			StartCoroutine(Fetch());
 		}
 
+		// The catalogue as a device takes it (core/catalogue.js loadCatalogue): the server's only if it's asked for over https and
+		// signed with the network's key, built in; else the one shipped. What a device would do differently from what the game meant is said: an error where a device
+		// would show fewer ads or none, a warning where it would count or check less. Then the other addresses.
 		IEnumerator Fetch()
 		{
+			errors.Clear();
+			warnings.Clear();
+			string settings = string.Join("\n", host, catalogueUrl, ingestUrl, mixUrl, test ? "test" : "", shipped != null ? "shipped" : "");
+			bool fresh = settings != checkedFor;
+			checkedFor = settings;
+			if (shipped == null)
+			{
+				warnings.Add("no catalogue is shipped with the game (Resources/indie-ads-catalogue.json): a device that can't use the server's, or has never reached it, has nothing to show.");
+			}
+			Dictionary<string, object> served = null;
 			if (string.IsNullOrEmpty(catalogueUrl))
 			{
-				SayDemand();
-				yield break;
+				warnings.Add("there's no catalogueUrl: a device has only the catalogue shipped with the game, and never a newer one.");
 			}
-			loading = true;
-			string url = catalogueUrl + (catalogueUrl.Contains("?") ? "&" : "?") + "host=" + UnityWebRequest.EscapeURL(host ?? "");
-			using (UnityWebRequest request = UnityWebRequest.Get(url))
+			else if (!Secure(catalogueUrl))
 			{
-				request.timeout = 6;
-				yield return request.SendWebRequest();
-				if (request.result == UnityWebRequest.Result.Success)
-				{
-					try
-					{
-						if (Json.Parse(request.downloadHandler.text) is Dictionary<string, object> fetched && Json.Dict(fetched, "apps") != null)
-						{
-							catalogue = fetched;
-						}
-					}
-					catch (Exception e)
-					{
-						Debug.LogWarning("[IndieAds] Editor stand-in: the server's catalogue couldn't be read: " + e.Message);
-					}
-				}
-				else if (IndieAds.Logging)
-				{
-					Debug.LogWarning("[IndieAds] Editor stand-in: no catalogue from " + url + " (" + request.error + "): going by the one shipped, if any");
-				}
+				errors.Add("catalogueUrl isn't https, and a device doesn't ask it: " + catalogueUrl);
 			}
-			loading = false;
+			else
+			{
+				loading = true;
+				string url = WithHost(catalogueUrl);
+				using (UnityWebRequest request = UnityWebRequest.Get(url))
+				{
+					request.timeout = CheckWait;
+					yield return request.SendWebRequest();
+					if (request.result == UnityWebRequest.Result.Success)
+					{
+						served = Served(request.downloadHandler.text, request.GetResponseHeader(SignatureHeader));
+					}
+					else
+					{
+						warnings.Add("no catalogue from " + url + " (" + request.error + "): a device goes by the one shipped" + (shipped != null ? "." : ", and none is."));
+					}
+				}
+				loading = false;
+			}
+			catalogue = served ?? catalogue;
+			Dictionary<string, object> apps = Json.Dict(catalogue, "apps");
+			if (string.IsNullOrEmpty(host))
+			{
+				errors.Add("there's no host: the game's id, as the dashboard has it.");
+			}
+			else if (apps != null && Json.Dict(apps, host) == null)
+			{
+				errors.Add("host \"" + host + "\" isn't a game in " + (served != null ? "the network's catalogue" : "the shipped catalogue") + ": it's the game's id, as the dashboard has it.");
+			}
 			// the page of the games this one shows, for a button of the game's own (IndieAds.GetMoreGamesURL): its address, or none
 			string more = Json.Str(catalogue, "more");
-			Say("{\"type\":\"more\",\"link\":{\"url\":" + IndieAds.Quote(more != null ? more + UnityWebRequest.EscapeURL(host ?? "") : null) + "}}");
+			Say("{\"type\":\"more\",\"link\":{\"url\":" + IndieAds.Quote(more != null && !Under13 ? more + UnityWebRequest.EscapeURL(host ?? "") : null) + "}}");
 			SayDemand();
+			if (!fresh)
+			{
+				yield break;   // said already, for these same settings
+			}
+
+			// the addresses a device sends to and asks, asked only in ways that change nothing there
+			if (string.IsNullOrEmpty(ingestUrl))
+			{
+				warnings.Add("there's no ingestUrl: nothing this game shows is counted, so it never earns the showings it gives.");
+			}
+			else if (!Secure(ingestUrl))
+			{
+				errors.Add("ingestUrl isn't https, and a device sends it nothing: " + ingestUrl);
+			}
+			else
+			{
+				using (UnityWebRequest request = new UnityWebRequest(ingestUrl, "OPTIONS"))   // as a browser asks before it sends: nothing is counted
+				{
+					request.timeout = CheckWait;
+					yield return request.SendWebRequest();
+					if (request.result == UnityWebRequest.Result.ConnectionError)
+					{
+						warnings.Add("ingestUrl can't be reached (" + request.error + "): " + ingestUrl);
+					}
+				}
+			}
+			if (!string.IsNullOrEmpty(mixUrl) && !Secure(mixUrl))
+			{
+				errors.Add("mixUrl isn't https, and a device doesn't ask it: " + mixUrl);
+			}
+			else if (!string.IsNullOrEmpty(mixUrl) && !string.IsNullOrEmpty(host))
+			{
+				using (UnityWebRequest request = UnityWebRequest.Get(WithHost(mixUrl)))
+				{
+					request.timeout = CheckWait;
+					yield return request.SendWebRequest();
+					if (request.responseCode == 404)
+					{
+						errors.Add("mixUrl doesn't know host \"" + host + "\": a device goes by the catalogue's share alone, and nothing owed comes first.");
+					}
+					else if (request.result != UnityWebRequest.Result.Success)
+					{
+						warnings.Add("mixUrl couldn't be asked (" + request.error + "): " + mixUrl);
+					}
+				}
+			}
+			if (test)
+			{
+				warnings.Add("test is on: the game's own ads are shown, and nothing is counted. Never in a player's game.");
+			}
+			foreach (string e in errors)
+			{
+				Debug.LogError("[IndieAds] Editor check: " + e);
+			}
+			foreach (string w in warnings)
+			{
+				Debug.LogWarning("[IndieAds] Editor check: " + w);
+			}
+			if (errors.Count == 0 && warnings.Count == 0)
+			{
+				Debug.Log("[IndieAds] Editor check: as a device would see it, host \"" + host + "\" is in " + (served != null ? "the server's catalogue" : "the shipped catalogue") + ", signed by the network" + ", and its addresses answer.");
+			}
+		}
+
+		// The server's catalogue, as a device takes it: null where a device would go by the one shipped, and why said.
+		Dictionary<string, object> Served(string text, string sig)
+		{
+			Dictionary<string, object> served;
+			try
+			{
+				served = Json.Parse(text) as Dictionary<string, object>;
+			}
+			catch (Exception e)
+			{
+				warnings.Add("the server's catalogue couldn't be read (" + e.Message + "): a device goes by the one shipped.");
+				return null;
+			}
+			if (Json.Dict(served, "apps") == null)
+			{
+				warnings.Add("what " + catalogueUrl + " gave isn't a catalogue: a device goes by the one shipped.");
+				return null;
+			}
+			if (!IndieAdsSignature.SignedByAny(IndieAdsSignature.NetworkKeys, text, sig))
+			{
+				errors.Add("a device won't use the server's catalogue: it isn't signed with the network's key, built into this SDK."
+					+ (IndieAdsSignature.Ours(catalogueUrl) ? " The network is signing with a key this release doesn't know: update the package." : " catalogueUrl isn't the network's: " + IndieAdsSignature.Network + "/catalogue.json.")
+					+ (shipped != null ? " Ads come only from the catalogue shipped with the game." : " With no catalogue shipped either, a device has no ads."));
+				return null;
+			}
+			return served;
+		}
+
+		string WithHost(string url) => url + (url.Contains("?") ? "&" : "?") + "host=" + UnityWebRequest.EscapeURL(host ?? "");
+
+		// core/catalogue.js secure(): not http, unless it's this machine
+		static bool Secure(string url)
+		{
+			if (!Uri.TryCreate(url, UriKind.Absolute, out Uri u))
+			{
+				return true;
+			}
+			return u.Scheme != Uri.UriSchemeHttp || u.Host == "localhost" || u.Host == "127.0.0.1" || u.Host == "[::1]";
 		}
 
 		static int AgeOf(string r)
@@ -212,6 +350,11 @@ namespace IndieAdNetwork
 					continue;
 				}
 				if (rating != null && (AgeOf(Json.Str(app, "rating")) > AgeOf(rating) || AgeOf(Json.Str(c, "rating")) > AgeOf(rating)))
+				{
+					continue;
+				}
+				// a player the game says is under 13: only games fit for one (core/catalogue.js: `under13`, else the game's studio's own)
+				if (Under13 && !(Json.Get(app, "under13") is bool fit ? fit : Json.Bool(app, "own")))
 				{
 					continue;
 				}

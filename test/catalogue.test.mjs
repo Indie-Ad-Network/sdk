@@ -30,11 +30,19 @@ test('a bad entry is dropped and named; the rest stands', () => {
   assert.deepEqual(validate(null).creatives, []);
 });
 
-const answer = body => async () => ({ ok: true, text: async () => JSON.stringify(body) });
+// The tests' own key. A catalogue is taken only signed with the network's (catalogue.js NETWORK_KEYS), whose private half is
+// the server's alone, so these servers sign with this one, and loadCatalogue is told it (`keys`: for the tests, and no game).
+const ECDSA = { name: 'ECDSA', namedCurve: 'P-256' }, TEST = await crypto.subtle.generateKey(ECDSA, true, ['sign', 'verify']);
+const KEYS = [Buffer.from(await crypto.subtle.exportKey('raw', TEST.publicKey)).toString('base64url')];
+const signedReply = async body => {
+  const text = JSON.stringify(body), sig = Buffer.from(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, TEST.privateKey, new TextEncoder().encode(text))).toString('base64url');
+  return { ok: true, text: async () => text, headers: { get: h => h === 'x-catalogue-signature' ? sig : null } };
+};
+const answer = body => () => signedReply(body);
 const down = async () => { throw new Error('offline'); };
 
 test("loading keeps the server's last good copy, and falls back to it", async () => {
-  const storage = memory(), load = (fetch, more) => loadCatalogue({ url: BASE, fetch, storage, ...more });
+  const storage = memory(), load = (fetch, more) => loadCatalogue({ url: BASE, fetch, storage, keys: KEYS, ...more });
   assert.equal((await load(answer(good))).creatives.length, 1);
   assert.equal((await load(down)).creatives[0].id, 'a');
   assert.equal((await load(async () => ({ ok: false, status: 404 }))).creatives.length, 1);
@@ -47,8 +55,8 @@ test("loading keeps the server's last good copy, and falls back to it", async ()
 test("the order: the server's, then the copy last fetched from it, then the one shipped with the game", async () => {
   const storage = memory(), SHIPPED = 'https://game.example/ads/catalogue.json';
   const newer = { ...good, creatives: [{ ...good.creatives[0], id: 'newer' }] };
-  const only = (up, body) => async url => { if (url !== up) throw new Error('offline'); return { ok: true, text: async () => JSON.stringify(body) }; };
-  const load = fetch => loadCatalogue({ url: BASE, fallback: SHIPPED, fetch, storage });
+  const only = (up, body) => async url => { if (url !== up) throw new Error('offline'); return signedReply(body); };
+  const load = fetch => loadCatalogue({ url: BASE, fallback: SHIPPED, fetch, storage, keys: KEYS });
   // a first run with the server away: the shipped one, its paths its own, and it isn't kept as the server's
   const first = await load(only(SHIPPED, good));
   assert.equal(first.creatives[0].src, 'https://game.example/ads/creatives/a.mp4');
@@ -63,18 +71,18 @@ test("the order: the server's, then the copy last fetched from it, then the one 
 
 test("with a catalogue in hand, a server that answers nothing is waited on briefly, and what it sends late is kept", async () => {
   const storage = memory(), newer = { ...good, creatives: [{ ...good.creatives[0], id: 'newer' }] };
-  await loadCatalogue({ url: BASE, fetch: answer(good), storage });
+  await loadCatalogue({ url: BASE, fetch: answer(good), storage, keys: KEYS });
   let reply;
-  const slow = () => new Promise(ok => { reply = () => ok({ ok: true, text: async () => JSON.stringify(newer) }); });
-  const began = Date.now(), cat = await loadCatalogue({ url: BASE, fetch: slow, storage, patience: 20, timeout: 5000 });
+  const slow = () => new Promise(ok => { reply = async () => ok(await signedReply(newer)); });
+  const began = Date.now(), cat = await loadCatalogue({ url: BASE, fetch: slow, storage, keys: KEYS, patience: 20, timeout: 5000 });
   assert.equal(cat.creatives[0].id, 'a', 'the copy, not the wait');
   assert.ok(Date.now() - began < 1000);
-  reply(); await new Promise(ok => setTimeout(ok, 5));
-  assert.equal((await loadCatalogue({ url: BASE, fetch: down, storage })).creatives[0].id, 'newer', 'kept for next time');
+  await reply(); await new Promise(ok => setTimeout(ok, 5));
+  assert.equal((await loadCatalogue({ url: BASE, fetch: down, storage, keys: KEYS })).creatives[0].id, 'newer', 'kept for next time');
   // one shipped as an object is in hand too; with nothing in hand, the server has its whole time
-  assert.equal((await loadCatalogue({ url: BASE, fallback: good, fetch: slow, storage: memory(), patience: 20, timeout: 5000 })).creatives[0].id, 'a');
-  const none = loadCatalogue({ url: BASE, fetch: slow, storage: memory(), patience: 20, timeout: 5000 });
-  await new Promise(ok => setTimeout(ok, 60)); reply();
+  assert.equal((await loadCatalogue({ url: BASE, fallback: good, fetch: slow, storage: memory(), keys: KEYS, patience: 20, timeout: 5000 })).creatives[0].id, 'a');
+  const none = loadCatalogue({ url: BASE, fetch: slow, storage: memory(), keys: KEYS, patience: 20, timeout: 5000 });
+  await new Promise(ok => setTimeout(ok, 60)); await reply();
   assert.equal((await none).creatives[0].id, 'newer');
 });
 
@@ -169,7 +177,7 @@ test('a signed catalogue: the server signs, the game checks, and what is not the
 
   const url = 'https://ads.example/catalogue.json', storage = memoryStorage();
   const server = (text, s) => async () => ({ ok: true, text: async () => text, headers: { get: h => h === SIGNATURE ? s : null } });
-  const name = async (fetch, more) => Object.values((await loadCatalogue({ url, fetch, storage, signedBy: key, ...more })).apps)[0]?.name ?? null;
+  const name = async (fetch, more) => Object.values((await loadCatalogue({ url, fetch, storage, keys: [key], ...more })).apps)[0]?.name ?? null;
   assert.equal(await name(server(cat('Theirs'), sig)), null);                 // a middleman's catalogue under our signature: nothing
   assert.equal(await name(server(cat('Theirs'), null)), null);                // or under none
   assert.equal(await name(server(cat('Theirs'), null), { fallback: JSON.parse(cat('Shipped')) }), 'Shipped');   // the game's own, which it trusts as itself
@@ -177,14 +185,20 @@ test('a signed catalogue: the server signs, the game checks, and what is not the
   assert.equal(await name(server(cat('Theirs'), await sign(await pair(), cat('Theirs')))), 'Ours');   // signed, by someone else: the copy kept
   storage.setItem('houseAds.catalogue', cat('Theirs'));                       // a copy written over on the device: not ours either
   assert.equal(await name(async () => { throw new Error('offline'); }), null);
-  assert.equal(Object.values((await loadCatalogue({ url, fetch: server(cat('Anyone'), null), storage: memoryStorage() })).apps)[0].name, 'Anyone');
-  // the key from the catalogue the game shipped with, and never from the one the server sends
+  // a list of keys: any one of them will do
+  assert.equal(Object.values((await loadCatalogue({ url, fetch: server(ours, sig), storage: memoryStorage(), keys: [other, key] })).apps)[0].name, 'Ours');
+  // the keys are the network's, built in: unsigned, or signed with any other, is never taken
+  const { NETWORK_KEYS } = await import('../core/catalogue.js');
+  assert.ok(NETWORK_KEYS.length > 0 && NETWORK_KEYS.every(k => k.length === 87) && Object.isFrozen(NETWORK_KEYS));
+  assert.equal(Object.values((await loadCatalogue({ url, fetch: server(cat('Anyone'), null), storage: memoryStorage() })).apps).length, 0);
+  assert.equal(Object.values((await loadCatalogue({ url, fetch: server(ours, sig), storage: memoryStorage() })).apps).length, 0);
+  // and nothing a game says changes them: not a key of its own, nor the one in the catalogue it shipped with
   const { createIndieAds } = await import('../core/index.js');
-  const first = async (shipped, fetch) => Object.values((await createIndieAds({ host: 'h', catalogue: [url, shipped], storage: memoryStorage(), cache: false, fetch }).catalogue).apps)[0].name;
-  const withKey = { ...JSON.parse(cat('Shipped')), signedBy: key }, theirs = JSON.stringify({ ...JSON.parse(cat('Theirs')), signedBy: other });
-  assert.equal(await first(withKey, server(ours, sig)), 'Ours');
-  assert.equal(await first(withKey, server(theirs, await sign(await pair(), theirs))), 'Shipped');
-  assert.equal(await first(JSON.parse(cat('Shipped')), server(theirs, null)), 'Theirs');   // no key anywhere: as before   // a game with no key takes it as before
+  const withKey = { ...JSON.parse(cat('Shipped')), signedBy: key };
+  const first = async (more, fetch) => Object.values((await createIndieAds({ host: 'h', catalogue: [url, withKey], storage: memoryStorage(), cache: false, fetch, ...more }).catalogue).apps)[0].name;
+  assert.equal(await first({}, server(ours, sig)), 'Shipped');
+  assert.equal(await first({ signedBy: key }, server(ours, sig)), 'Shipped');
+  assert.equal(await first({}, server(ours, null)), 'Shipped');
 });
 
 test('nothing over http: not the catalogue, not a file or link it names, not the ingest', async () => {
@@ -195,10 +209,10 @@ test('nothing over http: not the catalogue, not a file or link it names, not the
   let asked = 0;
   const raw = { apps: { a: { name: 'A', ios: { id: 1 }, icon: 'http://cdn.example/i.png', tracking: 'http://t.example/c' }, b: { name: 'B', ios: { id: 2 }, tracking: { ios: 'https://t.example/c' } } },
     creatives: [{ id: 'plain', app: 'a', kind: 'video', secs: 15, src: 'http://cdn.example/v.mp4' }, { id: 'fine', app: 'a', kind: 'video', secs: 15, src: 'v.mp4', poster: 'http://cdn.example/p.jpg' }] };
-  const fetch = async () => { asked++; return { ok: true, text: async () => JSON.stringify(raw), headers: { get: () => null } }; };
-  assert.equal((await loadCatalogue({ url: 'http://ads.example/catalogue.json', fetch, storage: memoryStorage() })).creatives.length, 0);
+  const fetch = async () => { asked++; return signedReply(raw); };
+  assert.equal((await loadCatalogue({ url: 'http://ads.example/catalogue.json', fetch, storage: memoryStorage(), keys: KEYS })).creatives.length, 0);
   assert.equal(asked, 0);
-  const cat = await loadCatalogue({ url: 'https://ads.example/catalogue.json', fetch, storage: memoryStorage() });
+  const cat = await loadCatalogue({ url: 'https://ads.example/catalogue.json', fetch, storage: memoryStorage(), keys: KEYS });
   assert.deepEqual(cat.creatives.map(c => [c.id, c.src, c.poster]), [['fine', 'https://ads.example/v.mp4', null]]);
   assert.deepEqual([cat.apps.a.icon, cat.apps.a.tracking, cat.apps.b.tracking], [null, undefined, { ios: 'https://t.example/c' }]);
   const { createIndieAds } = await import('../core/index.js');
@@ -256,9 +270,12 @@ test("what the schema says of them is what's read: each bound taken, a step past
 test('the catalogue is asked for with the game that asks, and this release, said in its address, and what it names beside itself is still found', async () => {
   const { createIndieAds } = await import('../core/index.js'), { SDK } = await import('../core/wire.js');
   const body = JSON.stringify({ version: 1, apps: { b: { name: 'B', studio: 't', ios: { id: 2 } } }, creatives: [{ id: 'b-15', app: 'b', kind: 'video', secs: 15, src: 'creatives/b.mp4' }] });
-  const asked = async url => { const went = []; const cat = await createIndieAds({ host: 'my game', catalogue: url, storage: memory(), cache: false, fetch: async u => { went.push(String(u)); return { ok: true, text: async () => body, headers: { get: () => null } }; } }).catalogue; return [went[0], cat.creatives[0].src]; };
-  assert.deepEqual(await asked('https://x.test/ads/catalogue.json'), [`https://x.test/ads/catalogue.json?host=my%20game&sdk=${SDK}`, 'https://x.test/ads/creatives/b.mp4']);
-  assert.equal((await asked('https://x.test/ads/catalogue.json?v=2'))[0], `https://x.test/ads/catalogue.json?v=2&host=my%20game&sdk=${SDK}`);
+  const asked = async url => { const went = []; await createIndieAds({ host: 'my game', catalogue: url, storage: memory(), cache: false, fetch: async u => { went.push(String(u)); return { ok: true, text: async () => body, headers: { get: () => null } }; } }).catalogue; return went[0]; };
+  assert.equal(await asked('https://x.test/ads/catalogue.json'), `https://x.test/ads/catalogue.json?host=my%20game&sdk=${SDK}`);
+  assert.equal(await asked('https://x.test/ads/catalogue.json?v=2'), `https://x.test/ads/catalogue.json?v=2&host=my%20game&sdk=${SDK}`);
+  // what it names is read against the catalogue's own address, as asked
+  const cat = await loadCatalogue({ url: `https://x.test/ads/catalogue.json?host=my%20game&sdk=${SDK}`, fetch: answer(JSON.parse(body)), storage: memory(), keys: KEYS });
+  assert.equal(cat.creatives[0].src, 'https://x.test/ads/creatives/b.mp4');
 });
 
 test("the network's page of its games: kept if it's https and ends in a /, and no other", () => {

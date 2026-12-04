@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../../unity/Runtime/IndieAds.cs" Link="IndieAds.cs" />
     <Compile Include="../../unity/Runtime/IIndieAdsWebView.cs" Link="IIndieAdsWebView.cs" />
+    <Compile Include="../../unity/Runtime/IndieAdsSignature.cs" Link="IndieAdsSignature.cs" />
   </ItemGroup>
 </Project>
