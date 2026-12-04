@@ -342,7 +342,7 @@ Apple compliance, security, and ad reporting.
 
 ## [0.2.7] - 2026-11-12
 
-A tidying of 0.2.6, by a second review. Nothing to change in a game that takes it.
+Fixes to 0.2.6. Nothing to change in a game that takes it.
 
 ### Changed
 - **The mix is asked beside the catalogue, not after it.** An ad on a network that answers nothing starts after 1.5 s, not 3; on one that answers, a round trip sooner.
@@ -355,7 +355,7 @@ A tidying of 0.2.6, by a second review. Nothing to change in a game that takes i
 
 ## [0.2.6] - 2026-11-12
 
-Ten things a review of the SDK found. Nothing to change in a game that takes it.
+Fixes. Nothing to change in a game that takes it.
 
 ### Fixed
 - **Creatives stopped being downloaded after a download with nothing to do.** Once everything wanted was already on the device, the cache took that finished download for one still under way, and every one after it did nothing: for as long as the page lived, a creative at its daily cap was never replaced by the next, and ads ended on the still card (`cache_miss`). A web or Capacitor game, and a Unity game with `keepWebView`.

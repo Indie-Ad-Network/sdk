@@ -246,17 +246,10 @@ Don't put "ads" in the hostname: network ad blockers refuse it.
 
 `npm test` (Node's own runner; the rules are pure and need no browser).
 
+## Previewing the player
+
+`npm run preview`, then open http://127.0.0.1:8765/web/preview.html: the production web player, with a local video or a URL, a still card or a sample playable, in portrait or landscape, either format, any skip timing and end card hold. Its events, store actions and reports stay in the page. On a device, the player is the one bundled in the package, so a change to it is seen there after `npm run build:player` and a new build of the game.
+
 ## Versions
 
 One version for the whole repository, [Semantic Versioning](https://semver.org); a release is the tag `vX.Y.Z`. The [changelog](unity/CHANGELOG.md) has each one, and what a game taking it must do.
-
-## Status
-
-[STATUS.md](STATUS.md): what's built, what's next, and what was put off and why.
-
-Local overlay test: run `npm run preview`, then open
-http://127.0.0.1:8765/web/preview.html. It imports the production web player
-directly. Choose a local video or a URL, or test a still card/sample playable;
-switch portrait/landscape, format, skip timing and endcard hold. Events, store
-actions and reports stay in the test page. Device tests require rebuilding the
-game because the device player HTML is bundled in the Unity package.
