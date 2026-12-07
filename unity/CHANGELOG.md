@@ -6,6 +6,12 @@ The repository has one version, [Semantic Versioning](https://semver.org), and a
 
 Two numbers are not this one, and change only when a format does: `VERSION` in `core/wire.js` (what games send the ingest) and the catalogue's `version`. Games already released go on sending and reading the old ones.
 
+## [0.7.3] - 2026-12-07
+
+### Changed
+- **A catalogue that comes empty is asked for again.** On a first run offline, or with a server that didn't answer within its 4 seconds, a game had no ads until its next start: the catalogue was asked for once a page, and a page lasts the session. Now it's asked for again as the game comes back to the front or offers an ad, at most once a minute; once it's in, the mix is asked again and the ads wanted are downloaded, and the game hears what's available and where its More games page is. On the web, `refresh()` and `offered()` return the promise of it, or `null`, and `ads.catalogue` is the latest.
+- **A copy of the catalogue shipped with the game isn't needed**, and the docs no longer ask for one: it's out of date as soon as the build is. One a game already ships is still read for a first run with no server. The Editor no longer warns when there's none.
+
 ## [0.7.2] - 2026-12-04
 
 ### Deprecated

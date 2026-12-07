@@ -224,7 +224,7 @@ A player's report of an ad (the ⓘ on it) goes to `/flag` beside the ingest, or
 
 Create it at boot and it downloads the creatives likeliest to be shown (each placement's best, three in all), on a network that costs the player nothing, into IndexedDB; an ad then plays from the device, with or without a signal. Before the first download finishes, the still card plays instead: nothing streams. `tools/stamp-catalogue.mjs` writes each creative's `bytes` and `sha256` into the catalogue, which is how a file is known wherever it's hosted and how a bad download is refused.
 
-`catalogue` can be `[server URL, shipped URL]`: the server's first, then the last copy fetched from it, then the one that shipped with the game.
+`catalogue` is the server's URL. The last copy fetched is kept for a player who is offline, and one that comes empty (a first run offline, or a server that didn't answer in time) is asked for again by `refresh()` and `offered()`, at most once a minute: each then returns the promise of it (else `null`), and what's wanted is downloaded once it's in.
 
 ## Publishing
 

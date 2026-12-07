@@ -54,6 +54,13 @@ async function demand() {
   for (const placement of Object.keys(placements)) { const { share, available, owed } = await ads.demand(placement); out.push({ placement, share, available, owed: owed.length }); }
   post('demand', { demand: out });
 }
+// the page of the games this one shows, for a button of the game's own: its address, or none. Said once the catalogue is in,
+// and again only if a catalogue asked for again changes it
+let more;
+async function tellMore() {
+  const url = await ads.moreGames();
+  if (url !== more) { more = url; post('more', { link: { url } }); }
+}
 // what's available, said before and after something that changes it
 const around = async change => { await demand(); await change; await demand(); };
 // something is under way while `work` is; when nothing has been for a while, say so
@@ -85,7 +92,7 @@ window.indieAdsHost = {
     });
     during(async () => {
       await ads.catalogue;
-      post('more', { link: { url: await ads.moreGames() } });   // the page of the games this one shows, for a button of the game's own: its address, or none
+      await tellMore();
       post('device');
       setTimeout(deviceKnown, DEVICE_WAIT);   // a game that never answers: the network costs nothing
       await around(ads.ready);   // what's already on the device can be shown at once; then what has just been downloaded
@@ -96,7 +103,10 @@ window.indieAdsHost = {
     if (ask) post('alive', { n: ask });
     device = { metered: !!metered };
     deviceKnown();
-    if (ads) { ads.refresh(); during(() => around(ads.prefetch())); }   // and what's wanted downloaded, if the network no longer costs: the first word on that isn't the last
+    if (ads) {
+      const asked = ads.refresh();   // a catalogue that came empty, asked for again: prefetch() waits for it
+      during(async () => { await around(ads.prefetch()); if (asked) await tellMore(); });   // and what's wanted downloaded, if the network no longer costs: the first word on that isn't the last
+    }
   },
   // `language`: the game's, if it has a setting of its own (null: the device's)
   // `owed`: the slot is the games owed showings' (the game's ShowIfWanted found some, as exchange.js turn() does): only theirs,
@@ -114,7 +124,10 @@ window.indieAdsHost = {
     });
   },
   // under way until it's said: the page isn't put away with the offer still unsent
-  offered(placement) { if (ads) during(async () => ads.offered(placement)); },
+  // and a catalogue that came empty is asked for again: what's available then, and once its downloads are in
+  offered(placement) {
+    if (ads) during(async () => { const asked = ads.offered(placement); if (asked) { await around(asked.then(() => ads.settled())); await tellMore(); } });
+  },
   // what's available changes with it, and what's wanted downloaded
   test(on) {
     testing = !!on;

@@ -303,3 +303,28 @@ test('modern endcards validate, resolve cached art and normalize the fixed CTA f
     assert.equal(result.dropped.length, 1);
   }
 });
+
+test('a catalogue that came empty is asked for again as the game comes back or offers a slot, at most once a minute; one in hand is not', async () => {
+  const { createIndieAds } = await import('../core/index.js');
+  let clock = 0, asked = 0;
+  const offline = async u => { if (String(u).startsWith(BASE)) asked++; throw new Error('offline'); };
+  const ads = createIndieAds({ host: 'h', catalogue: BASE, storage: memory(), cache: false, fetch: offline, now: () => clock });
+  assert.equal((await ads.catalogue).creatives.length, 0);
+  assert.equal(asked, 1);
+  assert.equal(ads.refresh(), null, 'not again within the minute');
+  clock = 61e3;
+  const again = ads.refresh();
+  assert.ok(again, 'asked again');
+  await again;
+  assert.equal(asked, 2);
+  assert.equal(ads.offered('p'), null, 'and not again within the minute of that');
+  clock = 122e3;
+  assert.ok(ads.offered('p'), 'offering a slot asks again too');
+  // a catalogue in hand (shipped, or given whole) isn't asked for again
+  const shipped = createIndieAds({ host: 'h', catalogue: [BASE, good], storage: memory(), cache: false, fetch: offline, now: () => clock });
+  await shipped.catalogue; clock += 61e3;
+  assert.equal(shipped.refresh(), null);
+  const whole = createIndieAds({ host: 'h', catalogue: { apps: {}, creatives: [] }, storage: memory(), cache: false, fetch: offline, now: () => clock });
+  await whole.catalogue; clock += 61e3;
+  assert.equal(whole.refresh(), null);
+});

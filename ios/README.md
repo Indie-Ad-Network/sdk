@@ -11,7 +11,7 @@ Drag the `IndieAds` folder into the game's Xcode project (Copy items if needed; 
 
 **The privacy manifest.** `PrivacyInfo.xcprivacy` says what the SDK does for Apple's privacy report: no tracking and no identifier of any kind; each ad's events (advertising data) and a player's report of an ad (other user content), linked to no one; and why it reads user defaults (a consent platform's answer) and the system's clock (the time between two things in the app). A Swift package brings it as it is. With the files dragged in, Xcode reads only the app's own: if the game has none, keep this one in its target as the app's; if it has one, copy these entries into it and take this file out of the target.
 
-Ship a copy of the catalogue as the resource `indie-ads-catalogue.json`: it's what a first run with no server shows. The server's catalogue is taken only signed with the network's key, which is built in: there's nothing to set.
+The catalogue comes from the server, taken only signed with the network's key, which is built in: there's nothing to set. The last copy fetched is kept for a player who is offline, and a first run that can't reach the server asks again as the game comes back to the front or offers an ad, at most once a minute.
 
 ## Use
 

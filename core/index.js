@@ -150,8 +150,24 @@ export function createIndieAds({ host, rating = null, catalogue, placements = {}
   };
   const [url, fallback] = [catalogue].flat();
   if (signedBy != null) console.warn('[indie-ads] signedBy is ignored: the network\'s key is built in (0.7.2 on). Leave it out.');
-  const loaded = catalogue?.apps ? Promise.resolve(validate(catalogue)) : loadCatalogue({ url: asks(String(url), { host, sdk: SDK }), fallback: fallback?.apps ? fallback : fallback && String(fallback), fetch, storage });
-  loaded.then(cat => cat.dropped.forEach(d => console.warn(`[indie-ads] dropped ${d}`)));
+  // The catalogue. One that came empty (a first run offline, or a server that didn't answer in time) is asked for again
+  // as the game comes back to the front or offers a slot, at most once a minute (again()), and what's wanted is then
+  // downloaded. A page can last the whole session: without this it would show nothing until the next.
+  const fixed = catalogue?.apps ? validate(catalogue) : null, AGAIN_AFTER = 6e4;
+  let loaded, lacking = false, triedAt = 0;
+  const read = () => {
+    triedAt = now(); lacking = false;
+    loaded = fixed ? Promise.resolve(fixed) : loadCatalogue({ url: asks(String(url), { host, sdk: SDK }), fallback: fallback?.apps ? fallback : fallback && String(fallback), fetch, storage });
+    loaded.then(cat => { cat.dropped.forEach(d => console.warn(`[indie-ads] dropped ${d}`)); lacking = !cat.creatives.length; });
+    return loaded;
+  };
+  read();
+  // null: the catalogue is in, or was asked for under a minute ago. Else it's asked for again: resolves once it's in and,
+  // if there's something in it, the mix asked again (one worked out from an empty catalogue asks nothing) and downloads begun.
+  function again() {
+    if (fixed || !url || !lacking || now() - triedAt < AGAIN_AFTER) return null;
+    return read().then(cat => { if (cat.creatives.length) { mixed = loadMix(); refetch(); } return cat; });
+  }
   // beside what a creative plays: what dresses its end card, with the button's picture for this store and not the other's
   const dressing = c => filesOf(c).filter(([field, url]) => url && (field.startsWith('endCard.') || field === 'endCardCta.image' || field === `storeButton.${os}`));
   const cached = openCache({ fetch, now, keep, more: dressing });
@@ -186,9 +202,14 @@ export function createIndieAds({ host, rating = null, catalogue, placements = {}
   }
   mixed = loadMix();
 
-  // The game is back at the front, as the page sees it or as the host says (a day gone by): the mix is asked again if it's old.
+  // The game is back at the front, as the page sees it or as the host says (a day gone by): the mix is asked again if it's old,
+  // and a catalogue that came empty asked for again (again(), whose promise this returns, or null).
   // What else is on the device is never asked: which games a player has is theirs to know.
-  const refresh = () => { if (mixUrl && now() - mixAt > MIX_AGE) mixed = loadMix(); };
+  const refresh = () => {
+    const asked = again();
+    if (!asked && mixUrl && now() - mixAt > MIX_AGE) mixed = loadMix();   // with the catalogue in, again() asks the mix itself
+    return asked;
+  };
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   // who the player is and where things stand, to the pick
   const audience = async cat => ({ catalogue: cat, host, os, rating, age: age(), history: history.get(), now: now(), aspect: shape(aspect()), rand, boost: (await mixed).boost, lang: words().locale, test: !!test(), perDay: settingsOf(cat, host).perDay });
@@ -292,8 +313,8 @@ export function createIndieAds({ host, rating = null, catalogue, placements = {}
   }
 
   return {
-    // the catalogue as it was read (never rejects: at worst, an empty one)
-    catalogue: loaded,
+    // the catalogue as it was last read (never rejects: at worst, an empty one, asked for again by refresh() and offered())
+    get catalogue() { return loaded; },
     // resolves once the catalogue is in and what's wanted first is downloaded: the ids fetched
     ready,
     // the same, of the latest download: after an ad, what's wanted next is fetched
@@ -304,8 +325,9 @@ export function createIndieAds({ host, rating = null, catalogue, placements = {}
     refresh,
     // download what's wanted now (after test() changes, say); resolves the ids fetched, as settled() then does
     prefetch: refetch,
-    // a placement's button is in front of the player (once per time it's put there)
-    offered: placement => tell('offer', placement),
+    // a placement's button is in front of the player (once per time it's put there). As refresh(), the promise of a catalogue
+    // that came empty asked for again, or null
+    offered: placement => { tell('offer', placement); return again(); },
     // the network's page of the games this one shows, for a button of the game's own: opened (resolves false where there's none to
     // open), or only its address (null likewise), for a game that would rather show the button only when there is one
     showMoreGames, moreGames: async () => moreGamesAt(await loaded),

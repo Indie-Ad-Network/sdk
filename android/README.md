@@ -17,7 +17,7 @@ Put it in the game's `libs/` and add `implementation files('libs/indieads-releas
 
 Google Play's Data safety form is the game's to fill in: the SDK sends each ad's events and a player's report of an ad (with any words they write), with no identifier of any kind and linked to no one, and shares nothing for tracking. The iOS SDK's `PrivacyInfo.xcprivacy` says the same for Apple.
 
-Ship a copy of the catalogue as the asset `indie-ads-catalogue.json` (`src/main/assets/`): it's what a first run with no server shows. The server's catalogue is taken only signed with the network's key, which is built in: there's nothing to set.
+The catalogue comes from the server, taken only signed with the network's key, which is built in: there's nothing to set. The last copy fetched is kept for a player who is offline, and a first run that can't reach the server asks again as the game comes back to the front or offers an ad, at most once a minute. On a phone with no web view there are no ads, and `showMoreGames` returns false: the game opens its own page of games.
 
 ## Use
 

@@ -169,10 +169,6 @@ namespace IndieAdNetwork
 			string settings = string.Join("\n", host, catalogueUrl, ingestUrl, mixUrl, test ? "test" : "", shipped != null ? "shipped" : "");
 			bool fresh = settings != checkedFor;
 			checkedFor = settings;
-			if (shipped == null)
-			{
-				warnings.Add("no catalogue is shipped with the game (Resources/indie-ads-catalogue.json): a device that can't use the server's, or has never reached it, has nothing to show.");
-			}
 			Dictionary<string, object> served = null;
 			if (string.IsNullOrEmpty(catalogueUrl))
 			{
@@ -196,7 +192,7 @@ namespace IndieAdNetwork
 					}
 					else
 					{
-						warnings.Add("no catalogue from " + url + " (" + request.error + "): a device goes by the one shipped" + (shipped != null ? "." : ", and none is."));
+						warnings.Add("no catalogue from " + url + " (" + request.error + "): a device goes by the last copy it kept, else" + (shipped != null ? " the one shipped." : " asks again as the game comes back to the front or offers an ad."));
 					}
 				}
 				loading = false;
