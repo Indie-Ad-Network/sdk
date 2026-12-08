@@ -830,7 +830,10 @@ namespace IndieAdNetwork
 			}
 			ad = null;
 			DropVideo();
-			enabled = false;   // nothing to draw or count between ads: a game being profiled isn't charged for it
+			if (this != null)   // leaving Play mode, Unity may destroy this before IndieAds lets it go
+			{
+				enabled = false;   // nothing to draw or count between ads: a game being profiled isn't charged for it
+			}
 		}
 
 		// ---- drawn over the Game view ----

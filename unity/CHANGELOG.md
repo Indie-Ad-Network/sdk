@@ -6,6 +6,11 @@ The repository has one version, [Semantic Versioning](https://semver.org), and a
 
 Two numbers are not this one, and change only when a format does: `VERSION` in `core/wire.js` (what games send the ingest) and the catalogue's `version`. Games already released go on sending and reading the old ones.
 
+## [0.7.4] - 2026-12-08
+
+### Fixed
+- **Leaving Play mode in the Unity Editor no longer logs a `MissingReferenceException`** from `EditorAds.Clear`: when Unity destroyed the Editor's stand-in before `IndieAds`, letting it go touched what was already gone.
+
 ## [0.7.3] - 2026-12-07
 
 ### Changed
