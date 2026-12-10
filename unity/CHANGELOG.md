@@ -6,6 +6,11 @@ The repository has one version, [Semantic Versioning](https://semver.org), and a
 
 Two numbers are not this one, and change only when a format does: `VERSION` in `core/wire.js` (what games send the ingest) and the catalogue's `version`. Games already released go on sending and reading the old ones.
 
+## [0.7.5] - 2026-12-10
+
+### Fixed
+- **The playable kit's `pageSays` finds a store button that isn't written as `mraid.open(`**: another network's install call the player answers the same way (`ExitApi.exit()`, `FbPlayableAd.onCTAClick()`), or `mraid`'s `open` reached through a helper, as in `const m = mraid(); m.open(STORE_URLS.ios)`. A page built so can be marked as ending on its own card. `window.open()` still isn't one: a player's web view doesn't take it to the store.
+
 ## [0.7.4] - 2026-12-08
 
 ### Fixed

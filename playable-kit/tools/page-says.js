@@ -11,6 +11,7 @@
 //   keepPlaying  wherever the page pauses, unless the tag says not: it's only an offer to a player whose time ran out
 //   secs         the tag's, for the form's Seconds
 // `said` is null where there's no tag, and `error` says what's wrong with one that can't be read.
+const STORE = /apps\.apple\.com|play\.google\.com/;
 export function pageSays(html) {
   const tag = /<meta\s+name=["']house-ads["']\s+content=(?:"([^"]*)"|'([^']*)')/i.exec(html);   // to the quote that closes it and no further: a page of unclosed ones isn't read end to end for each
   let said = null, error;
@@ -24,7 +25,12 @@ export function pageSays(html) {
     } catch (e) { error = 'the house-ads tag in its head isn’t JSON: ' + e.message; }
   }
   const closes = /mraid\s*(?:&&\s*mraid\s*)?\.close\(/.test(html), pauses = /viewableChange/.test(html);
-  const opens = /mraid\s*(?:&&\s*mraid\s*)?\.open\(/.test(html);   // it has a store button of its own: what one marked `ownCard` (an end card of its own) must have
+  // it has a store button of its own: what one marked `ownCard` (an end card of its own) must have. mraid.open() called by name,
+  // or another network's install call the player answers to the same (core/mraidShim.js: Google's ExitApi.exit(), Meta's
+  // FbPlayableAd.onCTAClick()), or mraid's open through a helper (`const m = mraid(); m.open(STORE_URLS.ios)`): an .open( of a
+  // store link, in a page that uses mraid and names a store. Not window.open(), which a player's webview doesn't take to the store.
+  const opens = /mraid\s*(?:&&\s*mraid\s*)?\.open\(|ExitApi\s*\.\s*exit\(|FbPlayableAd\s*\.\s*onCTAClick\(/.test(html)
+    || (/\bmraid\b/.test(html) && STORE.test(html) && /(?<!\bwindow)\.open\(\s*[^;{}]{0,80}?(?:store|apps\.apple\.com|play\.google\.com)/i.test(html));
   return {
     said, error, closes, pauses, opens, secs: said?.secs,
     finishEarly: said?.finishEarly === true && closes,
