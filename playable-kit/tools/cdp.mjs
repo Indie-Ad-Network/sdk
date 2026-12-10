@@ -25,6 +25,13 @@ export async function launch({ gpu = false, scale: drawn = 0, sound = false } = 
   const profile = mkdtempSync(join(tmpdir(), 'playable-kit-'));
   const proc = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--hide-scrollbars', sound ? '--disable-audio-output' : '--mute-audio', ...(drawn ? [`--force-device-scale-factor=${drawn}`] : []),
     '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', ...(gpu ? ['--use-angle=metal', '--enable-webgl', '--ignore-gpu-blocklist'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  // Chrome goes when this process does, however it ends: close(), an uncaught error, ^C, or killed at a timeout
+  // (before, a test killed so left its Chrome running the playable, and its profile, for days). A shell in a
+  // process group of its own, so not killed with ours, waits for its stdin, a pipe only we hold, to close.
+  const guard = spawn('/bin/sh', ['-c', `cat > /dev/null; kill ${proc.pid} 2>/dev/null
+    for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 ${proc.pid} 2>/dev/null || break; sleep 0.2; done
+    kill -9 ${proc.pid} 2>/dev/null; rm -rf "$0"`, profile], { detached: true, stdio: ['pipe', 'ignore', 'ignore'] });
+  guard.on('error', () => {}); guard.unref();
   const wsUrl = await new Promise((ok, no) => {
     let err = ''; const t = setTimeout(() => no(new Error('Chrome did not start: ' + err)), 15000);
     proc.stderr.on('data', d => { err += d; const m = /DevTools listening on (ws:\/\/\S+)/.exec(err); if (m) { clearTimeout(t); ok(m[1]); } });
@@ -79,5 +86,5 @@ export async function launch({ gpu = false, scale: drawn = 0, sound = false } = 
     };
     return page;
   }
-  return { open, async close() { try { ws.close(); } catch {} proc.kill(); await sleep(200); try { rmSync(profile, { recursive: true, force: true }); } catch {} } };
+  return { open, async close() { try { ws.close(); } catch {} proc.kill(); guard.stdin.end(); await sleep(200); try { rmSync(profile, { recursive: true, force: true }); } catch {} } };
 }
