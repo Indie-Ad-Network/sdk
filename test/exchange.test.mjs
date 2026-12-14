@@ -193,3 +193,18 @@ test('an interstitial with nothing to show shows nothing, and grants nothing', a
   const none = ads({ placements: { between: { format: 'interstitial', maxSecs: 10 } } });
   assert.deepEqual(await none.show('between'), { granted: false, shown: false, via: null, creative: null, app: null, kind: null, watchedSecs: 0 });
 });
+
+test("an interstitial's time: the game's code first, then the catalogue's for its kind, then 10 s; skipAfter's old default is as unsaid", async () => {
+  // one creative, not to be left before 6 s: shown only where the placement holds the player 6 s or more
+  const at = (placement, defaultMinSecs) => createIndieAds({ host: 'tcb', os: 'ios', cache: false, storage: memoryStorage(), fetch: async () => { throw new Error('offline'); },
+    catalogue: { ...raw, exchange: { ...raw.exchange, ...(defaultMinSecs && { defaultMinSecs }) }, creatives: [{ id: 'tca-15', app: 'tca', kind: 'video', secs: 15, src: 'a.mp4', skipFrom: 6 }] },
+    placements: { between: { format: 'interstitial', maxSecs: 30, ...placement } } }).demand('between').then(d => d.available);
+  assert.deepEqual(await Promise.all([
+    at({}),                                    // 10 s
+    at({ skipAfter: 5 }),                      // as unsaid: 10 s
+    at({ skipAfter: 5 }, { interstitial: 4 }), // the catalogue's: 4 s
+    at({ minSecs: 7 }, { interstitial: 4 }),   // the game's code: 7 s
+    at({ skipAfter: 3 }, { interstitial: 8 }), // the game's code, by its old name: 3 s
+    at({ minSecs: 5 }),                        // 5 s, said
+  ]), [1, 1, 0, 1, 0, 0]);
+});

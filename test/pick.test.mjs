@@ -127,8 +127,10 @@ test("a video marked overrun is let into a placement shorter than it; no other i
 });
 
 test('a placement\'s least time, and who fits it: skipFrom and minSecs', async () => {
-  const { leastOf } = await import('../core/pick.js'), { leastSaid } = await import('../core/exchange.js');
-  assert.deepEqual([leastOf({}), leastOf({ minSecs: 15 }), leastOf({ format: 'interstitial' }), leastOf({ format: 'interstitial', skipAfter: 8 }), leastOf({ format: 'interstitial', skipAfter: 8, minSecs: 0 }), leastOf({ format: 'interstitial', minSecs: 40 })], [null, 15, 5, 8, 0, 15]);
+  const { leastOf, leastOwn } = await import('../core/pick.js'), { leastSaid, leastUsual } = await import('../core/exchange.js');
+  assert.deepEqual([leastOf({}), leastOf({ minSecs: 15 }), leastOf({ format: 'interstitial' }), leastOf({ format: 'interstitial', skipAfter: 8 }), leastOf({ format: 'interstitial', skipAfter: 8, minSecs: 0 }), leastOf({ format: 'interstitial', minSecs: 40 })], [null, 15, 10, 8, 0, 15]);
+  // skipAfter's old default, there in every Unity, Android and iOS placement whose game said no time, is as unsaid; minSecs 5 is 5
+  assert.deepEqual([leastOf({ format: 'interstitial', skipAfter: 5 }), leastOf({ format: 'interstitial', skipAfter: 5, minSecs: 5 }), leastOwn({ format: 'interstitial', skipAfter: 5 }), leastOwn({ skipAfter: 8 }), leastOwn({ format: 'interstitial', skipAfter: 8 })], [10, 5, null, null, 8]);
   // a video kept to its own shape of screen isn't shown on the other; one not so kept is, and a game that hasn't said its shape gets both
   const cuts = { apps: { a: { name: 'A', ios: { id: 1 }, android: { package: 'a' } } }, creatives: [{ id: 'tall', app: 'a', kind: 'video', secs: 15, aspect: '9:16', aspectOnly: true, src: 'x' }, { id: 'wide', app: 'a', kind: 'video', secs: 15, aspect: '16:9', src: 'x' }] };
   const shown = aspect => eligible({ catalogue: cuts, host: 'h', aspect }).map(c => c.id).sort();
@@ -140,19 +142,20 @@ test('a placement\'s least time, and who fits it: skipFrom and minSecs', async (
   const plays = validate({ version: 1, apps: { a: { name: 'A', ios: { id: 1 } } }, creatives: [{ id: 'p5', app: 'a', kind: 'playable', secs: 30, src: 'p.html', minSecs: 5 }, { id: 'p10', app: 'a', kind: 'playable', secs: 30, src: 'q.html', minSecs: 10 }, { id: 'bad', app: 'a', kind: 'playable', secs: 30, src: 'r.html', minSecs: 40 }] }, 'https://x.example/c.json');
   assert.deepEqual([plays.creatives.map(c => [c.id, c.skipFrom, 'minSecs' in c]), plays.dropped.length], [[['p5', 5, false], ['p10', 10, false], ['bad', undefined, false]], 1]);
   const fits = placement => eligible({ catalogue: plays, host: 'h', placement }).map(c => c.id).sort();
-  assert.deepEqual([fits({ format: 'interstitial' }), fits({ format: 'interstitial', minSecs: 10 }), fits({ maxSecs: 15 }), fits({ maxSecs: 8 })], [['bad', 'p5'], ['bad', 'p10', 'p5'], ['p10', 'p5'], ['p5']]);
+  assert.deepEqual([fits({ format: 'interstitial', minSecs: 5 }), fits({ format: 'interstitial' }), fits({ maxSecs: 15 }), fits({ maxSecs: 8 })], [['bad', 'p5'], ['bad', 'p10', 'p5'], ['p10', 'p5'], ['p5']]);
   const { skipAtOf } = await import('../core/pick.js');   // Skip at the game's time, 12 s in at the latest: whatever it's handed
   assert.deepEqual([0, 3, 5, 10, 12, 13, 15, 40].map(skipAtOf), [0, 3, 5, 10, 12, 12, 12, 12]);
   const catalogue = { apps: { a: { name: 'A', ios: { id: 1 }, android: { package: 'a' } } }, creatives: [
     { id: 'plain', app: 'a', kind: 'video', secs: 30, src: 'x' }, { id: 'early', app: 'a', kind: 'video', secs: 30, skipFrom: 5, src: 'x' }, { id: 'late', app: 'a', kind: 'video', secs: 30, skipFrom: 10, src: 'x' }] };
   const ids = placement => eligible({ catalogue, host: 'h', placement }).map(c => c.id).sort();
-  assert.deepEqual(ids({ format: 'interstitial' }), ['early', 'plain']);                       // 5 s: one not to be left before 10 isn't shown
-  assert.deepEqual(ids({ format: 'interstitial', minSecs: 10 }), ['early', 'late', 'plain']);
+  assert.deepEqual(ids({ format: 'interstitial', minSecs: 5 }), ['early', 'plain']);           // 5 s: one not to be left before 10 isn't shown
+  assert.deepEqual(ids({ format: 'interstitial' }), ['early', 'late', 'plain']);                // 10 s, unsaid
+  assert.deepEqual(ids({ format: 'interstitial', skipAfter: 5 }), ['early', 'late', 'plain']);  // skipAfter's old default: as unsaid
   assert.deepEqual(ids({ minSecs: 0 }), ['early', 'late', 'plain']);                           // rewarded: the later of the two is its time, and all are shown
   assert.deepEqual(ids({ maxSecs: 15 }), ['early', 'late']);                                   // too long for it, unless it may be left by then
   assert.deepEqual(ids({ maxSecs: 8 }), ['early']);
   // 5 meets 5: a time is the same as another within SLACK, so neither's rounding keeps a creative out of a slot it fits
-  const near = skipFrom => eligible({ catalogue: { apps: catalogue.apps, creatives: [{ id: 'v', app: 'a', kind: 'video', secs: 30, skipFrom, src: 'x' }] }, host: 'h', placement: { format: 'interstitial' } }).length;
+  const near = skipFrom => eligible({ catalogue: { apps: catalogue.apps, creatives: [{ id: 'v', app: 'a', kind: 'video', secs: 30, skipFrom, src: 'x' }] }, host: 'h', placement: { format: 'interstitial', minSecs: 5 } }).length;
   assert.deepEqual([near(5), near(5.04), near(4.96), near(5.1), near(0)], [1, 1, 1, 0, 1]);
   assert.equal(eligible({ catalogue: { apps: catalogue.apps, creatives: [{ id: 'v', app: 'a', kind: 'video', secs: 15.03, src: 'x' }] }, host: 'h', placement: { maxSecs: 15 } }).length, 1);
   const cat = { exchange: { hosts: { h: { placements: { between: { minSecs: 12 }, bad: { minSecs: -1 } } } } } };
@@ -160,6 +163,9 @@ test('a placement\'s least time, and who fits it: skipFrom and minSecs', async (
   const game = { exchange: { hosts: { h: { minSecs: { interstitial: 8 }, placements: { between: { minSecs: 12 } } } } } };   // the game's, for a kind; a placement's own before it
   assert.deepEqual([leastSaid(game, 'h', 'between', 'interstitial'), leastSaid(game, 'h', 'loading', 'interstitial'), leastSaid(game, 'h', 'coins', 'rewarded'), leastSaid(game, 'h', 'coins')], [12, 8, null, null]);
   assert.equal(leastSaid({ exchange: { hosts: { h: { minSecs: { interstitial: 8 }, placements: { between: { minSecs: -1 } } } } } }, 'h', 'between', 'interstitial'), 8);   // one that can't be read is as none said
+  // the catalogue's for a kind, where neither it nor the game's code says (index.js placed): none said, none given
+  const usual = { exchange: { defaultMinSecs: { interstitial: 7, rewarded: -1 } } };
+  assert.deepEqual([leastUsual(usual, 'interstitial'), leastUsual(usual, 'rewarded'), leastUsual(usual), leastUsual({}, 'interstitial')], [7, null, null, null]);
 });
 
 test("a developer's test sees every kind: a kind first, each as likely, and the likeliest of each downloaded ahead", () => {

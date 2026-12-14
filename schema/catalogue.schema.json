@@ -27,6 +27,11 @@
             "grow": { "description": "× each time again.", "type": "number", "minimum": 1, "maximum": 10 }
           }
         },
+        "defaultMinSecs": {
+          "description": "The least time a placement holds a player to an ad, in seconds, for each kind of placement, where neither `hosts.<id>.minSecs` nor the game's code says one. Read from 0.7.6. Left out: an interstitial's is 10, a rewarded ad's its creative's own.",
+          "type": "object",
+          "properties": { "rewarded": { "type": "number", "minimum": 0 }, "interstitial": { "type": "number", "minimum": 0, "maximum": 15 } }
+        },
         "hosts": {
           "description": "share / max / full / perDay / fatigue for one host, by its id; and `placements`, a share / max per placement of it.",
           "type": "object",

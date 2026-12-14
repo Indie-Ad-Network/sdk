@@ -24,6 +24,9 @@
 //               place of what the game's code says (pick.js leastOf)
 //   minSecs     in a host (0.6.3): { rewarded, interstitial }, the least time for its placements of
 //               each kind, where a placement has none of its own here
+//   defaultMinSecs  (0.7.6) { rewarded, interstitial }: the least time for a placement of that kind
+//               where neither the catalogue (minSecs, above) nor the game's code says one. Left out:
+//               an interstitial's is 10 s (pick.js SKIP_SECS), a rewarded ad's its creative's own
 //
 // The debt is between studios: another studio's games showing ours puts us in theirs, and our
 // games showing theirs pays it off. So a studio that has been shown more than it has shown is
@@ -60,6 +63,12 @@ export function settings(catalogue, host, placement = null) {
 export function leastSaid(catalogue, host, placement, format = 'rewarded') {
   const own = catalogue?.exchange?.hosts?.[host], secs = v => Number.isFinite(v) && v >= 0 ? v : null;
   return secs(own?.placements?.[placement]?.minSecs) ?? secs(own?.minSecs?.[format]);
+}
+// The least time the catalogue says a placement of that `format` holds a player to an ad where neither it (leastSaid) nor the
+// game's code says one, in seconds; null where it says none.
+export function leastUsual(catalogue, format = 'rewarded') {
+  const v = catalogue?.exchange?.defaultMinSecs?.[format];
+  return Number.isFinite(v) && v >= 0 ? v : null;
 }
 // the share of `s` at a debt of `owed`
 const shareAt = (s, owed) => +(s.share + (s.max - s.share) * Math.min(1, owed / s.full)).toFixed(3);

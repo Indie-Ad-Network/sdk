@@ -32,7 +32,7 @@ namespace IndieAdNetwork
 		public int maxSecs = 30;
 		[Tooltip("The least time this placement holds the player to an ad, in seconds. -1 = unsaid. Interstitial: a video offers Skip at that time (12 s at the latest), and ✕ is on its end card 3 s after Skip (unsaid: skipAfter; 15 at most). Rewarded: the reward can be claimed from then (unsaid: the creative's own time, its end unless it says earlier). The dashboard can say another for a placement, by its name.")]
 		public float minSecs = -1f;
-		[Tooltip("Interstitial: minSecs, as it was called before 0.6.3. Read where minSecs is unsaid.")]
+		[Tooltip("Interstitial: minSecs, as it was called before 0.6.3. Read where minSecs is unsaid, unless it is 5, its default, which is read as unsaid (0.7.6 on): a game that wants 5 s sets minSecs to 5.")]
 		public float skipAfter = 5f;
 		[Tooltip("Rewarded: what watching earns, as the player is told it (\"Earned: …\"). Empty = \"Reward earned\".")]
 		public string reward;

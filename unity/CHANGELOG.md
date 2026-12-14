@@ -6,6 +6,15 @@ The repository has one version, [Semantic Versioning](https://semver.org), and a
 
 Two numbers are not this one, and change only when a format does: `VERSION` in `core/wire.js` (what games send the ingest) and the catalogue's `version`. Games already released go on sending and reading the old ones.
 
+## [0.7.6] - 2026-12-14
+
+### Changed
+- **An interstitial holds the player 10 seconds where nothing says otherwise**, not 5: a video's Skip comes at 10 s and ✕ at 13. A time the game's code says (`minSecs`) is kept, as is one its studio says in the dashboard.
+- **A `skipAfter` of 5 is read as unsaid.** It was the default of every Unity, Android and iOS placement, so a game that never said a time sent 5 anyway, and a Unity placement saved in a scene keeps it. A game that wants 5 seconds sets `minSecs = 5`.
+
+### Added
+- **The catalogue can say the time where nothing else does**: `exchange.defaultMinSecs`, `{ interstitial, rewarded }`. It comes after a time the catalogue says for the game or the placement, and after the game's code; with none, an interstitial's is 10 s and a rewarded ad's is its creative's own. The Unity Editor's stand-in reads it too.
+
 ## [0.7.5] - 2026-12-10
 
 ### Fixed

@@ -120,7 +120,7 @@ The rest of the `mraid` object the shim provides, all fixed answers:
   hidden, the leave question is up, or the store is open.
 - **Rewarded:** the reward is earned when the clock reaches `secs`. Closing before that asks
   first, and leaving forfeits it.
-- **Interstitial:** no reward. A close button appears after 5 seconds; the playable runs on
+- **Interstitial:** no reward. A close button appears after 10 seconds, unless the game says another time; the playable runs on
   until `secs` if the player stays.
 - **Time up (clock reaches `secs`), no `keepPlaying` and no `ownCard`:** the host sends `viewable: false` and
   `volume: 0`, removes the frame, and shows its own end card (icon, name, one line, store

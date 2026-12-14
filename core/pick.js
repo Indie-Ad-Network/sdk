@@ -50,16 +50,20 @@ function appOk(app, { host, rating, age, history, now, test = false }) {
 // The least time a placement holds a player to an ad, in seconds: the game's to say (`minSecs`). An interstitial's
 // was `skipAfter` before 0.6.3, still read, and is SKIP_SECS where neither is said; never more than SKIP_MOST, which
 // is as long as Google Play lets a full-screen ad go unclosable. A rewarded ad's is null where the game says none: its
-// creative's own time rules then (player.js).
-export const SKIP_SECS = 5, SKIP_MOST = 15;
+// creative's own time rules then (player.js). A `skipAfter` of OLD_SKIP_SECS is read as unsaid: it was the Unity, Android
+// and iOS placements' own default before 0.7.6, there in every placement whose game never said a time (0.7.6 on, a game
+// that wants 5 s says `minSecs: 5`).
+export const SKIP_SECS = 10, SKIP_MOST = 15, OLD_SKIP_SECS = 5;
 // When an interstitial's video shows Skip, for a placement that holds the player `least` seconds: at that time, and SKIP_BY in at the
 // latest. Skip takes the video to its end, where ✕ is HOLD_SECS later: so the way out is never later than SKIP_MOST.
 export const HOLD_SECS = 3, SKIP_BY = SKIP_MOST - HOLD_SECS;
 export const skipAtOf = least => Math.min(SKIP_BY, Math.max(0, least));
-// Two times within SLACK seconds are the same time: a creative that may be left at 5 fits a 5 s slot, however either was rounded on its way here.
+// Two times within SLACK seconds are the same time: a creative that may be left at 10 fits a 10 s slot, however either was rounded on its way here.
 export const SLACK = 0.05;
 const secsOr = (v, otherwise) => Number.isFinite(v) && v >= 0 ? v : otherwise;
-export const leastOf = (placement = {}) => placement.format === 'interstitial' ? Math.min(SKIP_MOST, secsOr(placement.minSecs, secsOr(placement.skipAfter, SKIP_SECS))) : secsOr(placement.minSecs, null);
+// The time the game's code says for a placement, or null where it says none
+export const leastOwn = (placement = {}) => secsOr(placement.minSecs, placement.format === 'interstitial' && placement.skipAfter !== OLD_SKIP_SECS ? secsOr(placement.skipAfter, null) : null);
+export const leastOf = (placement = {}) => { const own = leastOwn(placement); return placement.format === 'interstitial' ? Math.min(SKIP_MOST, own ?? SKIP_SECS) : own; };
 
 // cut for the other shape of screen than the one it would be shown on; one that says no shape, or a screen that says none, never is
 const wrongShape = (c, aspect) => !!c.aspect && !!aspect && c.aspect !== aspect;

@@ -26,7 +26,7 @@
 // A placement says the longest creative it takes (`maxSecs`), the kinds (`kinds`), and what
 // watching earns, as the player is told it (`reward`). One with `format: 'interstitial'` is
 // the host's choice, not the player's (player.js): no reward, and a way out by `minSecs` seconds
-// (5 unless said; `skipAfter`, as it was called), and with nothing ready it shows nothing at all.
+// (10 unless said; `skipAfter`, as it was called), and with nothing ready it shows nothing at all.
 //
 // A host with other ads to show (a paid network's) hands its network to show(), and whose
 // slot it is is the package's to say:
@@ -88,8 +88,8 @@
 // `ingest`. A game that counts nothing from its own development builds (no `ingest` there) can
 // still name it, and see its test reports arrive.
 import { loadCatalogue, validate, within, secure, filesOf } from './catalogue.js';
-import { pick, eligible, cardFor, wanted, isChild, leastOf } from './pick.js';
-import { mix as mixOf, believed, shareOf, turn, settings as settingsOf, leastSaid } from './exchange.js';
+import { pick, eligible, cardFor, wanted, isChild, leastOf, leastOwn } from './pick.js';
+import { mix as mixOf, believed, shareOf, turn, settings as settingsOf, leastSaid, leastUsual } from './exchange.js';
 import { storeLink, cta, campaignOf } from './storeLinks.js';
 import { openHistory, safeStorage, memoryStorage, forget } from './history.js';
 import { OURS } from './keys.js';
@@ -218,8 +218,12 @@ export function createIndieAds({ host, rating = null, catalogue, placements = {}
   const nothing = granted => ({ granted, shown: false, via: null, creative: null, app: null, kind: null, watchedSecs: 0 });
 
   // A placement as the game's code has it, with the least time the catalogue says for it, if it says one (exchange.js: a
-  // studio's to set for each of its game's placements, by name, with no release of the game).
-  const placed = (cat, name) => { const p = placements[name], said = leastSaid(cat, host, name, p?.format); return said == null ? p : { ...p, minSecs: said }; };
+  // studio's to set for each of its game's placements, by name, with no release of the game); or, where neither says one,
+  // the catalogue's for placements of its kind (leastUsual).
+  const placed = (cat, name) => {
+    const p = placements[name], said = leastSaid(cat, host, name, p?.format) ?? (leastOwn(p) == null ? leastUsual(cat, p?.format) : null);
+    return said == null ? p : { ...p, minSecs: said };
+  };
 
   // The network's page of the games this one shows (the catalogue's `more`, and this game's id): its address, or null where
   // there's none to offer: a catalogue that names no such page, or a player the game says is under 13.

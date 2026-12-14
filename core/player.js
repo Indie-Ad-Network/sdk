@@ -38,7 +38,7 @@
 // Two formats. `rewarded` (the default) is the player's choice, and watching to the end of the
 // countdown earns the host's reward. `interstitial` is the host's choice, between two things
 // the player was doing: there's no reward and nothing to forfeit. The game says the least time it
-// holds the player (`least`: 5 s unless it says). A video shows Skip at that time, 12 s in at the
+// holds the player (`least`: 10 s unless it says). A video shows Skip at that time, 12 s in at the
 // latest (pick.js skipAtOf): Skip takes it to its end, the end card or whatever it ends on, and ✕ is
 // there after the configured minimum endcard time (3 s by default). Natural endings
 // use the same minimum. The timer and reward eligibility must both finish before ✕.

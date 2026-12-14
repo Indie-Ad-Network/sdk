@@ -44,7 +44,7 @@ namespace IndieAdNetwork
 #pragma warning restore 67
 
 		const float HoldSecs = 3f;           // an interstitial's video left by Skip: how long its end stands before ✕
-		const float SkipSecs = 5f, SkipMost = 15f;   // an interstitial's least time where no one says, and the most it may be (core/pick.js)
+		const float SkipSecs = 10f, SkipMost = 15f, OldSkipSecs = 5f;   // an interstitial's least time where no one says, the most it may be, and skipAfter's old default, read as unsaid (core/pick.js)
 		const float SkipBy = SkipMost - HoldSecs;    // the latest Skip is shown, so that ✕, HoldSecs after it, is never later than SkipMost
 
 		// The shape of the Game view, as a creative says its own.
@@ -382,7 +382,8 @@ namespace IndieAdNetwork
 		}
 
 		// The least time a placement holds the player to an ad (core/pick.js leastOf): what the catalogue says for it by name,
-		// else what it says for the game's ads of that kind, else the game's code. An interstitial's is 5 s unsaid (`skipAfter`, as it was called), 15 at most; a rewarded one's is
+		// else what it says for the game's ads of that kind, else the game's code, else the catalogue's for ads of that kind (`defaultMinSecs`).
+		// An interstitial's is 10 s unsaid (`skipAfter`, as it was called, but for 5, its old default), 15 at most; a rewarded one's is
 		// -1 where no one has said, and its creative's own time rules.
 		float Least(string placement)
 		{
@@ -397,12 +398,16 @@ namespace IndieAdNetwork
 			{
 				min = Json.Num(place, "minSecs", -1);
 			}
-			if (format != "interstitial")
+			double before = format == "interstitial" ? Json.Num(place, "skipAfter", -1) : -1;
+			if (min < 0 && before >= 0 && before != OldSkipSecs)
 			{
-				return (float)min;
+				min = before;
 			}
-			double before = Json.Num(place, "skipAfter", -1);
-			return Mathf.Min(SkipMost, (float)(min >= 0 ? min : before >= 0 ? before : SkipSecs));
+			if (min < 0)   // the catalogue's, where no one has said
+			{
+				min = Json.Num(Json.Dict(Json.Dict(catalogue, "exchange"), "defaultMinSecs"), format, -1);
+			}
+			return format == "interstitial" ? Mathf.Min(SkipMost, (float)(min >= 0 ? min : SkipSecs)) : (float)min;
 		}
 
 		// What the catalogue says of this game alone: its part of the exchange's settings.

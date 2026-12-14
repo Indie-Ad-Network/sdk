@@ -43,7 +43,8 @@ typedef NS_ENUM(NSInteger, IndieAdsOpenIn) {
 /// offers Skip at that time (12 s at the latest), and ✕ is on its end card 3 s after Skip (unsaid: skipAfter; 15 at
 /// most). Rewarded: the reward can be claimed from then (unsaid: the creative's own time). The dashboard can say another.
 @property (nonatomic) double minSecs;
-/// Interstitial: minSecs, as it was called before 0.6.3. Read where minSecs is unsaid. 5 unless said.
+/// Interstitial: minSecs, as it was called before 0.6.3. Read where minSecs is unsaid. 5 unless said, and 5 is read as unsaid
+/// (0.7.6 on): a game that wants 5 s says minSecs = 5.
 @property (nonatomic) double skipAfter;
 /// Rewarded: what watching earns, as the player is told it ("Earned: …"). Nil = "Reward earned".
 @property (nonatomic, copy, nullable) NSString* reward;

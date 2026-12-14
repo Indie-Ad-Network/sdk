@@ -13,7 +13,7 @@ public final class IndieAdPlacement {
      * can say another for a placement, by its name.
      */
     public double minSecs = -1;
-    /** Interstitial: minSecs, as it was called before 0.6.3. Read where minSecs is unsaid. */
+    /** Interstitial: minSecs, as it was called before 0.6.3. Read where minSecs is unsaid, unless it is 5, its default, which is read as unsaid (0.7.6 on). */
     public double skipAfter = 5;
     /** Rewarded: what watching earns, as the player is told it ("Earned: …"). Null = "Reward earned". */
     public String reward;
