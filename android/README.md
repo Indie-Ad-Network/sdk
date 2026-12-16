@@ -24,10 +24,6 @@ The catalogue comes from the server, taken only signed with the network's key, w
 ```java
 IndieAdsConfig config = new IndieAdsConfig();
 config.host = "mygame";
-config.rating = "4+";
-config.catalogueUrl = "https://indieadnetwork.com/catalogue.json";
-config.ingestUrl = "https://indieadnetwork.com/e";   // the SDK's analytics, or null
-config.mixUrl = "https://indieadnetwork.com/mix";    // who is owed what, or null for the catalogue's own word
 config.placements = new IndieAdPlacement[] {
     IndieAdPlacement.rewarded("FreeCoins").maxSecs(30).reward("100 coins"),
     IndieAdPlacement.interstitial("LevelEnd").maxSecs(30).minSecs(5),
@@ -38,6 +34,8 @@ IndieAds.setListener(new IndieAds.Listener() {
 });
 IndieAds.init(activity, config);   // in the activity's onCreate
 ```
+
+There are no addresses to set (0.7.7): the network's are built in, and an empty `ingestUrl` counts nothing. Nothing rated above the game's age rating in the dashboard is shown in it. `rating` is for a game that wants to be stricter than the dashboard says.
 
 Then, at each ad break:
 

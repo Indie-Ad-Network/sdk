@@ -3,14 +3,15 @@
 //
 //   const ads = createIndieAds({
 //     host: 'tca',                                   // this game's id in the catalogue: never advertised to itself
-//     rating: '9+',                                  // this game's age rating: nothing rated above it is shown
-//     catalogue: 'https://…/indie-ads/catalogue.json',
 //     placements: { saveMe: { maxSecs: 30, reward: '+3 ♥' }, jobs: { maxSecs: 15, reward: 'a speed-up' } },
 //     onEvent: e => myAnalytics(e),                  // every event, for the host's own analytics
-//     ingest: 'https://…workers.dev/e',              // and to the package's own (analytics.js): how creatives compare
 //   });
 //   const { granted } = await ads.show('saveMe');
 //   if (granted) …the host gives its own reward
+//
+// The catalogue, the ingest and the mix are the network's. A game that names its `catalogue` has only the `ingest` and
+// `mix` it names; `catalogue: [null, shipped]` is the network's with a copy for a first run offline. `ingest: null` counts
+// nothing. `rating` is for a game stricter than its age rating in the dashboard, which the network's server goes by.
 //
 // Call ads.offered('saveMe') when a placement's button is put in front of the player: shows
 // over offers is how many chose to watch.
@@ -85,9 +86,9 @@
 // so the way a report goes can be tried before release; the dashboard keeps those apart.
 //
 // `reports`: where a player's report of an ad is sent (the ingest's /flag); left out, /flag beside
-// `ingest`. A game that counts nothing from its own development builds (no `ingest` there) can
+// `ingest`. A game that counts nothing from its own development builds (`ingest: null` there) can
 // still name it, and see its test reports arrive.
-import { loadCatalogue, validate, within, secure, filesOf } from './catalogue.js';
+import { loadCatalogue, validate, within, secure, filesOf, NETWORK } from './catalogue.js';
 import { pick, eligible, cardFor, wanted, isChild, leastOf, leastOwn } from './pick.js';
 import { mix as mixOf, believed, shareOf, turn, settings as settingsOf, leastSaid, leastUsual } from './exchange.js';
 import { storeLink, cta, campaignOf } from './storeLinks.js';
@@ -122,14 +123,16 @@ const asks = (url, said) => {
   return q ? `${url}${url.includes('?') ? '&' : '?'}${q}` : url;
 };
 
-export function createIndieAds({ host, rating = null, catalogue, placements = {}, onEvent, ingest: ingestAt = null, reports: reportsAt = null, mix: mixFrom = null, signedBy = null, lang = null, os = guessOs(), native = {}, age = () => null, muted = () => false, aspect = () => null,
+export function createIndieAds({ host, rating = null, catalogue, placements = {}, onEvent, ingest: ingestAt, reports: reportsAt = null, mix: mixFrom, signedBy = null, lang = null, os = guessOs(), native = {}, age = () => null, muted = () => false, aspect = () => null,
   test = () => false, consent, cache: wantsCache = true, storage: given, fetch = globalThis.fetch?.bind(globalThis), now = Date.now, rand = Math.random }) {
   // Has the player agreed to anything being kept on the device (consent.js)? Said once, here: a game whose player
   // changes their mind makes this again. Without it: memory for storage, nothing cached, and what was kept before taken away.
   const agreed = consent !== false, keep = agreed && wantsCache, storage = agreed ? given ?? safeStorage() : memoryStorage();
   if (!agreed) { forget(given); forgetCache(); }
   const https = (what, u) => { if (u == null || secure(String(u))) return u; console.error(`[indie-ads] ${what} isn't https, and isn't used: ${u}`); return null; };
-  const ingest = https('ingest', ingestAt), mixUrl = https('mix', mixFrom);
+  // The network's own addresses, where the game names no catalogue: one that does has only the ingest and the mix it names.
+  const [named, fallback] = [catalogue].flat(), url = named ?? `${NETWORK}/catalogue.json`, ours = path => named == null ? NETWORK + path : null;
+  const ingest = https('ingest', ingestAt === undefined ? ours('/e') : ingestAt), mixUrl = https('mix', mixFrom === undefined ? ours('/mix') : mixFrom);
   const shell = { ...WEB, ...native }, inApp = !!native.openStore;
   const history = openHistory(storage, OURS + host);
   const reporter = ingest ? createReporter({ url: String(ingest), host, os, storage, fetch }) : null;
@@ -148,7 +151,6 @@ export function createIndieAds({ host, rating = null, catalogue, placements = {}
     try { onEvent?.({ event: 'report', ...about, t: now() }); } catch (err) { console.error(err); }
     if (flagUrl) Promise.resolve().then(() => fetch(flagUrl, { method: 'POST', body: JSON.stringify({ v: VERSION, sdk: SDK, os, lang: locale, ...about, ...test() && { test: true } }), headers: { 'content-type': 'text/plain' }, keepalive: true })).catch(() => { /* offline: it isn't told */ });
   };
-  const [url, fallback] = [catalogue].flat();
   if (signedBy != null) console.warn('[indie-ads] signedBy is ignored: the network\'s key is built in (0.7.2 on). Leave it out.');
   // The catalogue. One that came empty (a first run offline, or a server that didn't answer in time) is asked for again
   // as the game comes back to the front or offers a slot, at most once a minute (again()), and what's wanted is then

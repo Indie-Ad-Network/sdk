@@ -30,7 +30,7 @@ export const DAY = 864e5;
 const OWN_BOOST = 2, WRONG_SHAPE = 0.5, CAP_PER_DAY = 2;
 const CHILD = 13;
 export const isChild = age => age != null && age < CHILD;   // by the game's own word: only games fit for one, and no way out to the web
-const ageOf = rating => parseInt(rating, 10) || 0;   // '9+' → 9; none → 0, fit for anyone
+export const ageOf = rating => parseInt(rating, 10) || 0;   // '9+' → 9; none → 0, fit for anyone
 
 // a showing counts against the cap for a day
 export const recent = (times, now) => (times ?? []).filter(t => now - t < DAY);

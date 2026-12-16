@@ -170,11 +170,7 @@ namespace IndieAdNetwork
 			bool fresh = settings != checkedFor;
 			checkedFor = settings;
 			Dictionary<string, object> served = null;
-			if (string.IsNullOrEmpty(catalogueUrl))
-			{
-				warnings.Add("there's no catalogueUrl: a device has only the catalogue shipped with the game, and never a newer one.");
-			}
-			else if (!Secure(catalogueUrl))
+			if (!Secure(catalogueUrl))
 			{
 				errors.Add("catalogueUrl isn't https, and a device doesn't ask it: " + catalogueUrl);
 			}
@@ -296,7 +292,7 @@ namespace IndieAdNetwork
 			if (!IndieAdsSignature.SignedByAny(IndieAdsSignature.NetworkKeys, text, sig))
 			{
 				errors.Add("a device won't use the server's catalogue: it isn't signed with the network's key, built into this SDK."
-					+ (IndieAdsSignature.Ours(catalogueUrl) ? " The network is signing with a key this release doesn't know: update the package." : " catalogueUrl isn't the network's: " + IndieAdsSignature.Network + "/catalogue.json.")
+					+ (IndieAdsSignature.Ours(catalogueUrl) ? " The network is signing with a key this release doesn't know: update the package." : " catalogueUrl isn't the network's: leave it out, and it is.")
 					+ (shipped != null ? " Ads come only from the catalogue shipped with the game." : " With no catalogue shipped either, a device has no ads."));
 				return null;
 			}

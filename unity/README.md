@@ -9,7 +9,7 @@ The package's player (`core/`, as one page: `Runtime/Resources/IndieAdsPlayer.ht
 Add the package by its git URL. In Unity: Window → Package Manager → **+** → *Add package from git URL…*, and paste:
 
 ```
-https://github.com/Indie-Ad-Network/sdk.git?path=/unity#v0.7.6
+https://github.com/Indie-Ad-Network/sdk.git?path=/unity#v0.7.7
 ```
 
 What follows the `#` is the release (`CHANGELOG.md` has each): it's how a game stays on the version it was tested with. If the Android build is minified, keep the web view's Java side, which is reached by name: `-keep class com.indieadnetwork.sdk.** { *; }` in `proguard-user.txt`. The package never asks what else is on a device, so nothing is added to the Android manifest's `<queries>` or to `Info.plist`.
@@ -20,12 +20,7 @@ The catalogue comes from the server, and the last copy fetched is kept for a pla
 
 ```csharp
 IndieAds.Init(new IndieAdsConfig {
-    host = "mygame", rating = "4+",
-    catalogueUrl = "https://play.example.com/catalogue.json",
-    ingestUrl = "https://play.example.com/e",      // the package's analytics, or null
-    // reportUrl: where a player's report of an ad goes; left out, /flag beside ingestUrl. A development build with no
-    // ingestUrl can set it ("https://play.example.com/flag") to see its test reports arrive, kept apart on the dashboard
-    mixUrl = "https://play.example.com/mix",       // who is owed what, or null for the catalogue's own word
+    host = "mygame",
     language = () => MyGame.LanguageCode,           // if the game has a language setting; left out, the device's
     placements = new[] {
         new IndieAdPlacement { id = "FreeCoins" },
@@ -39,6 +34,8 @@ IndieAds.ShowIfWanted("FreeCoins", result => {
     else if (!result.shown) { /* not the network's turn, or nothing appeared: the paid network's */ }
 });
 ```
+
+Nothing rated above the game's age rating in the dashboard is shown in it; `rating = "4+"` is for a game that wants to be stricter. There are no addresses to set (0.7.7): the network's are built in. `ingestUrl = ""` counts nothing, and `reportUrl` can then say where a test showing's reports go (`"https://indieadnetwork.com/flag"`).
 
 `ShowIfWanted` (0.7.1) is the whole of a slot: it decides whose turn it is, shows the network's ad on its turn, and calls back exactly once whatever happens, so there's one place to fall back to the paid network. The turn is the network's when a game your studio owes showings has an ad ready (theirs is shown), else by the share, rolled once. Declined, the callback comes before `ShowIfWanted` returns. `result.via` is `"house"` when the network's ad was shown.
 
@@ -54,7 +51,7 @@ if (IndieAds.Wants("FreeCoins")) {   // rolls the share: once per ad
 } else { /* the paid network's */ }
 ```
 
-`IndieAds.Demand(placement)` is `{ share, available, owed }`, always to hand (the page sends it whenever it may have changed): `available` is how many creatives this player could be shown there now, and `share` what the network asks of that placement's slots (the game's share, or the placement's own), 0 when nothing is available, or when the player has had the game's `perDay` of house ads today or every game left is resting (the root README's exchange). `Wants` rolls it; `owed` is how many of those games your studio owes showings, which `ShowIfWanted` gives the slot to first. The share is the catalogue's `exchange` (`core/exchange.js`), or with `mixUrl` the ingest's count of what's owed between studios.
+`IndieAds.Demand(placement)` is `{ share, available, owed }`, always to hand (the page sends it whenever it may have changed): `available` is how many creatives this player could be shown there now, and `share` what the network asks of that placement's slots (the game's share, or the placement's own), 0 when nothing is available, or when the player has had the game's `perDay` of house ads today or every game left is resting (the root README's exchange). `Wants` rolls it; `owed` is how many of those games your studio owes showings, which `ShowIfWanted` gives the slot to first. The share is the catalogue's `exchange` (`core/exchange.js`), or, from the network's server (`mixUrl`), the ingest's count of what's owed between studios.
 
 `IndieAds.OnEvent` hears every event of the player, for the game's own analytics.
 

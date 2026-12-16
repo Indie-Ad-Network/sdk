@@ -20,10 +20,6 @@ The catalogue comes from the server, taken only signed with the network's key, w
 
 IndieAdsConfig* config = [IndieAdsConfig new];
 config.host = @"mygame";
-config.rating = @"4+";
-config.catalogueUrl = @"https://indieadnetwork.com/catalogue.json";
-config.ingestUrl = @"https://indieadnetwork.com/e";   // the SDK's analytics, or nil
-config.mixUrl = @"https://indieadnetwork.com/mix";    // who is owed what, or nil for the catalogue's own word
 IndieAdPlacement* coins = [IndieAdPlacement rewarded:@"FreeCoins"];
 coins.reward = @"100 coins";
 IndieAdPlacement* levelEnd = [IndieAdPlacement interstitial:@"LevelEnd"];
@@ -32,6 +28,8 @@ config.placements = @[coins, levelEnd];
 [IndieAds setDelegate:self];   // indieAdsShown: pause the game's sound; indieAdsHidden: resume it
 [IndieAds startWithViewController:gameViewController config:config];
 ```
+
+There are no addresses to set (0.7.7): the network's are built in, and an empty `ingestUrl` counts nothing. Nothing rated above the game's age rating in the dashboard is shown in it. `rating` is for a game that wants to be stricter than the dashboard says.
 
 Then, at each ad break:
 

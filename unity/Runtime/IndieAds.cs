@@ -40,21 +40,25 @@ namespace IndieAdNetwork
 
 	public class IndieAdsConfig
 	{
+		/// The network's server (core/catalogue.js NETWORK; npm test checks they're the same).
+		internal const string Network = "https://indieadnetwork.com";
 		/// This game's id in the catalogue: it's never advertised to itself.
 		public string host;
-		/// This game's age rating ("4+", "9+"…): nothing rated above it is shown. Null = anything.
+		/// Nothing rated above this ("4+", "9+"…) is shown. Null = the game's age rating in the dashboard, which the network's
+		/// server goes by either way: say one here only to be stricter.
 		public string rating;
-		/// The catalogue on the server. Its origin is also the page's: where its storage and downloads are kept.
+		/// The catalogue on the server, or null for the network's. Its origin is also the page's: where its storage and downloads are kept.
 		public string catalogueUrl;
 		/// The catalogue that shipped with the game, as JSON text, for a first run with no server. May be null.
 		public string shippedCatalogueJson;
-		/// The package's own analytics endpoint, or null for none.
+		/// The package's own analytics endpoint. Null = the network's, or none where catalogueUrl is given. Empty = none: nothing is counted.
 		public string ingestUrl;
 		/// Where a player's report of an ad is sent (the ingest's /flag), or null for /flag beside ingestUrl. A development build
-		/// that leaves ingestUrl out, so as to count nothing, can set this and still see its reports arrive: a report from a
+		/// with an empty ingestUrl, so as to count nothing, can set this and still see its reports arrive: a report from a
 		/// test showing is sent marked as one, and the dashboard keeps those apart.
 		public string reportUrl;
-		/// Where the share of this game's ad slots is asked (the ingest's /mix), or null for the catalogue's own word.
+		/// Where the share of this game's ad slots is asked (the ingest's /mix). Null = the network's, or none where catalogueUrl
+		/// is given. Empty = none: the catalogue's own word.
 		public string mixUrl;
 		/// Ignored (0.7.2 on): the catalogue is checked with the network's key, built into the package, and nothing a game says changes it.
 		[Obsolete("Ignored: the network's key is built into the package (0.7.2 on). Delete this line.")]
@@ -91,6 +95,18 @@ namespace IndieAdNetwork
 		/// Log to the Unity console and the device log: what the page says, its warnings and its web view's console.
 		/// Off, the package logs nothing at all.
 		public bool log;
+
+		// The network's own addresses, where the game names no catalogue (catalogueUrl, ingestUrl and mixUrl say how)
+		internal void NameNetwork()
+		{
+			if (!string.IsNullOrEmpty(catalogueUrl))
+			{
+				return;
+			}
+			catalogueUrl = Network + "/catalogue.json";
+			ingestUrl = ingestUrl ?? Network + "/e";
+			mixUrl = mixUrl ?? Network + "/mix";
+		}
 	}
 
 	/// What there is to show this player in a placement now, and what share of the game's slots the network asks for.
@@ -189,6 +205,7 @@ namespace IndieAdNetwork
 			DontDestroyOnLoad(go);
 			instance = go.AddComponent<IndieAds>();
 			instance.config = config;
+			config.NameNetwork();
 			NativeWebView.LogConsole = config.log;
 			if (config.shippedCatalogueJson == null)
 			{

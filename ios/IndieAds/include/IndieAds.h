@@ -57,18 +57,20 @@ typedef NS_ENUM(NSInteger, IndieAdsOpenIn) {
 @interface IndieAdsConfig : NSObject <NSCopying>
 /// This game's id in the catalogue: it's never advertised to itself.
 @property (nonatomic, copy) NSString* host;
-/// This game's age rating ("4+", "9+"…): nothing rated above it is shown. Nil = anything.
+/// Nothing rated above this ("4+", "9+"…) is shown. Nil = the game's age rating in the dashboard, which the network's
+/// server goes by either way: say one here only to be stricter.
 @property (nonatomic, copy, nullable) NSString* rating;
-/// The catalogue on the server. Its origin is also the page's: where its storage and downloads are kept.
-@property (nonatomic, copy) NSString* catalogueUrl;
+/// The catalogue on the server, or nil for the network's. Its origin is also the page's: where its storage and downloads are kept.
+@property (nonatomic, copy, nullable) NSString* catalogueUrl;
 /// The catalogue that shipped with the game, as JSON text, for a first run with no server. Nil: the app's resource
 /// indie-ads-catalogue.json, if it has one.
 @property (nonatomic, copy, nullable) NSString* shippedCatalogueJson;
-/// The SDK's own analytics endpoint, or nil for none.
+/// The SDK's own analytics endpoint. Nil = the network's, or none where catalogueUrl is given. Empty = none: nothing is counted.
 @property (nonatomic, copy, nullable) NSString* ingestUrl;
 /// Where a player's report of an ad is sent (the ingest's /flag), or nil for /flag beside ingestUrl.
 @property (nonatomic, copy, nullable) NSString* reportUrl;
-/// Where the share of this game's ad slots is asked (the ingest's /mix), or nil for the catalogue's own word.
+/// Where the share of this game's ad slots is asked (the ingest's /mix). Nil = the network's, or none where catalogueUrl
+/// is given. Empty = none: the catalogue's own word.
 @property (nonatomic, copy, nullable) NSString* mixUrl;
 /// Ignored (0.7.2 on): the catalogue is checked with the network's key, built into the SDK. Delete this line.
 @property (nonatomic, copy, nullable) NSString* catalogueKey __attribute__((deprecated("Ignored: the network's key is built into the SDK (0.7.2 on). Delete this line.")));

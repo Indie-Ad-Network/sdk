@@ -278,6 +278,20 @@ test('the catalogue is asked for with the game that asks, and this release, said
   assert.equal(cat.creatives[0].src, 'https://x.test/ads/creatives/b.mp4');
 });
 
+test("a game that names no catalogue has the network's, its ingest and its mix; one that names its own has only what it names", async t => {
+  const { createIndieAds } = await import('../core/index.js'), { NETWORK } = await import('../core/catalogue.js');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const asked = async more => {
+    const went = new Set(), settle = () => new Promise(ok => setImmediate(ok));
+    createIndieAds({ host: 'h', storage: memory(), cache: false, fetch: async u => { went.add(String(u).split('?')[0]); throw new Error('offline'); }, placements: { tile: {} }, ...more }).offered('tile');
+    await settle(); t.mock.timers.tick(2500); await settle();   // what's counted is sent two seconds after the last of it (analytics.js)
+    return [...went].sort();
+  };
+  const [list, counts, mix] = ['/catalogue.json', '/e', '/mix'].map(path => NETWORK + path), own = ['https://x.test/e', 'https://x.test/mix'];
+  for (const [more, want] of [[{}, [list, counts, mix]], [{ catalogue: [null, good] }, [list, counts, mix]], [{ ingest: null }, [list, mix]], [{ mix: null }, [list, counts]], [{ catalogue: BASE }, [BASE]], [{ catalogue: [list, good] }, [list]], [{ catalogue: good }, []], [{ catalogue: BASE, ingest: own[0], mix: own[1] }, [BASE, ...own]]])
+    assert.deepEqual(await asked(more), want);
+});
+
 test("the network's page of its games: kept if it's https and ends in a /, and no other", () => {
   const cat = more => validate({ version: 1, more, apps: {}, creatives: [] }).more;
   assert.equal(cat('https://ads.example/games/'), 'https://ads.example/games/');

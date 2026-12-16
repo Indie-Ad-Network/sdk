@@ -18,13 +18,12 @@ namespace IndieAdNetwork
 	/// </summary>
 	static class IndieAdsSignature
 	{
-		/// The network's server and the keys its catalogue is signed with, as the player has them (core/catalogue.js NETWORK,
-		/// NETWORK_KEYS; npm test checks they're the same): a catalogue is checked with these alone.
-		public const string Network = "https://indieadnetwork.com";
+		/// The keys the network's catalogue is signed with, as the player has them (core/catalogue.js NETWORK_KEYS; npm test
+		/// checks they're the same): a catalogue is checked with these alone.
 		public static readonly string[] NetworkKeys = { "BINXQoB3q0_hos1RhGRN5PbuALskZmDsaYb4WgJ3pIksbbQMiX3eA6wuWeqJ1OljDvAPbqbwZ68GzSQR1mGiazM" };
 
 		/// Whether `url` is the network's server.
-		public static bool Ours(string url) => Uri.TryCreate(url, UriKind.Absolute, out Uri u) && u.GetLeftPart(UriPartial.Authority) == Network;
+		public static bool Ours(string url) => Uri.TryCreate(url, UriKind.Absolute, out Uri u) && u.GetLeftPart(UriPartial.Authority) == IndieAdsConfig.Network;
 
 		/// Whether `sig` is any of `keys`' signature over `text`.
 		public static bool SignedByAny(string[] keys, string text, string sig) => Array.Exists(keys, k => SignedBy(k, text, sig));

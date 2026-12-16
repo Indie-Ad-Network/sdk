@@ -35,7 +35,6 @@ static NSString* const kInterstitial = @"LevelEnd";
     [IndieAds setDelegate:self];
     IndieAdsConfig* config = [IndieAdsConfig new];
     config.host = @"ios-sample";
-    config.catalogueUrl = @"https://indieadnetwork.com/catalogue.json";
     IndieAdPlacement* rewarded = [IndieAdPlacement rewarded:kRewarded];
     rewarded.reward = @"100 coins";
     IndieAdPlacement* interstitial = [IndieAdPlacement interstitial:kInterstitial];

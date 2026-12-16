@@ -49,6 +49,22 @@ public class WireTest {
         assertEquals(true, Wire.startConfig(c, "k", false).endsWith("\"age\":null,\"test\":false,\"consent\":true,\"wide\":false,\"placements\":{},\"shipped\":null}"));
     }
 
+    @Test public void theNetworksAddressesUnlessSaid() {
+        IndieAdsConfig c = new IndieAdsConfig();
+        IndieAdsConfig kept = c.copy();
+        assertEquals("https://indieadnetwork.com/catalogue.json", kept.catalogueUrl);
+        assertEquals("https://indieadnetwork.com/e", kept.ingestUrl);
+        assertEquals("https://indieadnetwork.com/mix", kept.mixUrl);
+        c.ingestUrl = "";   // none: nothing is counted
+        assertEquals("", c.copy().ingestUrl);
+        c = new IndieAdsConfig();
+        c.catalogueUrl = "https://x.test/catalogue.json";   // a server of its own: only what it names
+        kept = c.copy();
+        assertEquals("https://x.test/catalogue.json", kept.catalogueUrl);
+        assertNull(kept.ingestUrl);
+        assertNull(kept.mixUrl);
+    }
+
     // As core/index.js moreGamesAt: for a device with no web view, where no page will say it
     @Test public void thePageOfMoreGames() {
         assertEquals("https://indieadnetwork.com/games/mygame", Wire.moreGames("https://indieadnetwork.com/games/", "mygame", 0));

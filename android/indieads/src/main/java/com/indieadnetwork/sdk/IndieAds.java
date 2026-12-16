@@ -51,7 +51,7 @@ import java.util.UUID;
  */
 public final class IndieAds {
 
-    public static final String VERSION = "0.7.6";
+    public static final String VERSION = "0.7.7";
 
     /** What the SDK says of itself, for a game that wants to hear it. Every method may be left out. Main thread. */
     public static abstract class Listener {
@@ -107,16 +107,16 @@ public final class IndieAds {
      */
     public static void init(Activity activity, IndieAdsConfig config) {
         if (activity == null || config == null) throw new IllegalArgumentException("IndieAds.init: an activity and a config");
-        if (config.catalogueUrl == null) throw new IllegalArgumentException("IndieAds.init: the config has no catalogueUrl");
+        final IndieAdsConfig kept = config.copy();
         try {
-            Wire.origin(config.catalogueUrl);   // the page's origin: said now, to the game, not later on the main thread
+            Wire.origin(kept.catalogueUrl);   // the page's origin: said now, to the game, not later on the main thread
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("IndieAds.init: catalogueUrl isn't an address: " + config.catalogueUrl, e);
         }
         final IndieAds session;
         synchronized (IndieAds.class) {
             if (instance != null) return;
-            session = new IndieAds(activity, config.copy());
+            session = new IndieAds(activity, kept);
             instance = session;
         }
         // Always posted, from the main thread too: nothing of it (the player page read, a web view made) runs inside the

@@ -6,6 +6,13 @@ The repository has one version, [Semantic Versioning](https://semver.org), and a
 
 Two numbers are not this one, and change only when a format does: `VERSION` in `core/wire.js` (what games send the ingest) and the catalogue's `version`. Games already released go on sending and reading the old ones.
 
+## [0.7.7] - 2026-12-16
+
+### Changed
+- **The network's addresses needn't be said.** A game that names no catalogue has the network's, with its ingest and its mix, on Unity, the web and Capacitor, Android and iOS: `host` and `placements` are the whole of a setup. One that names its catalogue is as it was, and has only the ingest and the mix it names. To count nothing, `ingestUrl` is empty (`ingest: null` on the web).
+- **`rating` can be left out.** The network's server gives a game no ad rated above its age rating in the dashboard, from release 0.6.1 on. A rating said in the code is still kept to as well, for a game that wants to be stricter.
+- On iOS `catalogueUrl` is nullable.
+
 ## [0.7.6] - 2026-12-14
 
 ### Changed

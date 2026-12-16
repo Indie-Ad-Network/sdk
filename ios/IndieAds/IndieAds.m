@@ -3,7 +3,8 @@
 #import <QuartzCore/QuartzCore.h>
 #import "IndieAdsPrivate.h"
 
-static NSString* const kVersion = @"0.7.6";
+static NSString* const kVersion = @"0.7.7";
+static NSString* const kNetwork = @"https://indieadnetwork.com";   // the network's server (core/catalogue.js NETWORK; npm test checks they're the same)
 
 #define IALog(...) do { if (self.config.log) NSLog(@"[IndieAds] " __VA_ARGS__); } while (0)
 
@@ -57,7 +58,6 @@ static NSString* const kVersion = @"0.7.6";
 {
     if ((self = [super init])) {
         _host = @"";
-        _catalogueUrl = @"";
         _placements = @[];
         _keepWebView = YES;
         _refreshAfterSeconds = 600;
@@ -67,16 +67,18 @@ static NSString* const kVersion = @"0.7.6";
     return self;
 }
 
+// As the SDK keeps it: with the network's own addresses, where the game names no catalogue.
 - (id)copyWithZone:(NSZone*)zone
 {
+    BOOL ours = !self.catalogueUrl.length;
     IndieAdsConfig* c = [IndieAdsConfig new];
     c.host = self.host;
     c.rating = self.rating;
-    c.catalogueUrl = self.catalogueUrl;
+    c.catalogueUrl = ours ? [kNetwork stringByAppendingString:@"/catalogue.json"] : self.catalogueUrl;
     c.shippedCatalogueJson = self.shippedCatalogueJson;
-    c.ingestUrl = self.ingestUrl;
+    c.ingestUrl = ours && !self.ingestUrl ? [kNetwork stringByAppendingString:@"/e"] : self.ingestUrl;
     c.reportUrl = self.reportUrl;
-    c.mixUrl = self.mixUrl;
+    c.mixUrl = ours && !self.mixUrl ? [kNetwork stringByAppendingString:@"/mix"] : self.mixUrl;
     c.placements = [[NSArray alloc] initWithArray:self.placements copyItems:YES];
     c.muted = self.muted;
     c.language = self.language;
@@ -313,7 +315,7 @@ static void OnMain(dispatch_block_t work)
 
 + (void)startWithViewController:(UIViewController*)viewController config:(IndieAdsConfig*)config
 {
-    NSParameterAssert(viewController && config.catalogueUrl.length);
+    NSParameterAssert(viewController && config);
     IndieAds* session;
     @synchronized (self) {
         if (gInstance) return;

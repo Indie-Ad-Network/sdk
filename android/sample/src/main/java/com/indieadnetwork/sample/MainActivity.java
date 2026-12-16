@@ -57,7 +57,6 @@ public class MainActivity extends Activity {
 
         IndieAdsConfig config = new IndieAdsConfig();
         config.host = "android-sample";
-        config.catalogueUrl = "https://indieadnetwork.com/catalogue.json";
         config.placements = new IndieAdPlacement[] {
             IndieAdPlacement.rewarded(REWARDED).maxSecs(30).reward("100 coins"),
             IndieAdPlacement.interstitial(INTERSTITIAL).maxSecs(30).minSecs(5),

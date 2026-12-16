@@ -13,6 +13,7 @@ sealed class View : IIndieAdsWebView
     public bool visible, disposed, failHide, failDispose;
     public int disposals;
     public string key;
+    public JsonElement started;   // the config the page was started with
     public int ask;   // the last device() call's question: whether the page is there
     public string shown;   // the last show() call's arguments
     public object Alive => new { type = "alive", n = ask };
@@ -20,7 +21,7 @@ sealed class View : IIndieAdsWebView
     public void Evaluate(string js)
     {
         if (js.StartsWith("indieAdsHost.start("))
-            key = JsonDocument.Parse(js[19..^1]).RootElement.GetProperty("key").GetString();
+            key = (started = JsonDocument.Parse(js[19..^1]).RootElement).GetProperty("key").GetString();
         else if (js.StartsWith("indieAdsHost.show("))
             shown = js[18..^1];
         else if (js.StartsWith("indieAdsHost.device(") && JsonDocument.Parse(js[20..^1]).RootElement.TryGetProperty("ask", out var a))
@@ -86,6 +87,19 @@ static class Program
         IndieAds.Shutdown(); IndieAds.Shutdown();
         Check(!IndieAds.IsInitialised && !IndieAds.IsShowing && IndieAds.Demand("coins").available == 0, "idle shutdown retained state");
         Check(view.disposals == 1 && view.Detached && done == 0 && hidden == 0, "idle shutdown callbacks or duplicate dispose");
+
+        // the network's addresses where the game names no catalogue; only what it names where it does
+        string Named(IndieAdsConfig config)
+        {
+            Reset(); var page = new View(); config.host = "first"; config.createWebView = () => page;
+            IndieAds.Init(config);
+            return string.Join(" ", new[] { "catalogue", "ingest", "mix" }.Select(k => page.started.GetProperty(k).GetString() ?? "-"));
+        }
+        const string Net = "https://indieadnetwork.com", Own = "https://x.test/catalogue.json";
+        Check(Named(new IndieAdsConfig()) == Net + "/catalogue.json " + Net + "/e " + Net + "/mix", "the network's addresses");
+        Check(Named(new IndieAdsConfig { ingestUrl = "" }) == Net + "/catalogue.json  " + Net + "/mix", "an empty ingest is none");
+        Check(Named(new IndieAdsConfig { catalogueUrl = Own }) == Own + " - -", "a server of its own");
+        Check(Named(new IndieAdsConfig { catalogueUrl = Own, ingestUrl = "https://x.test/e" }) == Own + " https://x.test/e -", "its own ingest");
 
         Reset(); view = Showing(false); IndieAds.Shutdown();
         Check(done == 1 && hidden == 0 && !result.shown && !result.granted, "pending show cancellation");

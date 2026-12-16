@@ -31,8 +31,6 @@ import { createIndieAds } from './vendor/sdk/core/index.js';
 
 const ads = createIndieAds({
   host: 'mygame',              // this game's id in the catalogue: it's never advertised to itself
-  rating: '9+',                // this game's age rating: nothing rated above it is shown
-  catalogue: 'https://example.com/network/catalogue.json',
   placements: { saveMe: { maxSecs: 30 }, jobs: { maxSecs: 15 } },
   onEvent: e => console.log(e),
 });
@@ -42,6 +40,10 @@ if (granted) giveThePlayerTheirHearts();
 ```
 
 `show()` resolves `{ granted, creative, app, kind, watchedSecs }` once the layer has closed. The game gives its own reward. Call it from the tap on the offer, so a video may start with sound.
+
+Nothing rated above the game's age rating in the dashboard is shown in it; `rating: '4+'` here is for a game that wants to be stricter.
+
+There are no addresses to set (0.7.7): the network's are built in. A game that already names its `catalogue` is as it was, with only the `ingest` and `mix` it names. `ingest: null` counts nothing; a game being tried out uses `test` instead.
 
 A game with no bundler takes this repo as a git submodule and imports `core/index.js` directly; one with a bundler can take it as an npm git dependency.
 
@@ -109,7 +111,7 @@ The share is the catalogue's to set, so it changes with no release of any game (
               "hosts": { "mygame": { "share": 0.15, "perDay": 2, "placements": { "saveMe": { "share": 0 }, "between": { "share": 0.2 } } } } }
 ```
 
-`share` is what's asked of a game that owes no one. With `mix: '<ingest>/mix'` the ingest answers instead, from the showings it has counted: a studio whose games have been shown by another studio's more than it has shown theirs **owes** the difference, and its games are asked for more of their slots, up to `max` at a debt of `full` showings, until it's square. The games it owes are also likelier to be the ones picked. A catalogue with no `exchange` asks for nothing.
+`share` is what's asked of a game that owes no one. With a `mix` (the network's, unless said) the ingest answers instead, from the showings it has counted: a studio whose games have been shown by another studio's more than it has shown theirs **owes** the difference, and its games are asked for more of their slots, up to `max` at a debt of `full` showings, until it's square. The games it owes are also likelier to be the ones picked. A catalogue with no `exchange` asks for nothing.
 
 A game may be given its own settings (`hosts`), and a placement of it its own share: one given a `share` and no `max` stays at that share whatever is owed, so a game's best-paying slot can be kept for its paid network with `0`.
 
@@ -216,7 +218,7 @@ Each goes to `onEvent` as `{ event, host, placement, creative, app, kind, t, …
 
 `report` is a player's report of the ad, from the ⓘ beside its "Ad" label, with `message` (what they typed, or nothing). With an ingest it also goes to the dashboard's Reports, with the ad, the placement, the language and this release.
 
-With `ingest: '<url>'` they also go to the package's own analytics, so creatives can be compared across every game: the network's server ([what it's sent](SERVER.md)) keeps daily counts and nothing about a player. Call `ads.offered(placement)` when a placement's button is put in front of the player: shows over offers is the opt-in rate.
+They also go to the package's own analytics (`ingest`), so creatives can be compared across every game: the network's server ([what it's sent](SERVER.md)) keeps daily counts and nothing about a player. Call `ads.offered(placement)` when a placement's button is put in front of the player: shows over offers is the opt-in rate.
 
 A player's report of an ad (the ⓘ on it) goes to `/flag` beside the ingest, or to `reports: '<url>'` if given: a development build that counts nothing can name it and see its reports arrive. One from a test showing (`test()`) is sent marked as a test, and the dashboard keeps it apart from players' reports.
 
@@ -240,7 +242,7 @@ Don't put "ads" in the hostname: network ad blockers refuse it.
 - **https, and nothing else.** The catalogue, the ingest, the mix, and every file, picture and tracking link a catalogue names: one that's `http://` isn't asked for (but for `localhost`, a developer's own). The server's catalogue is used only if the network signed it, checked with its key built into the SDK, which nothing a game says changes ([the server](SERVER.md#the-catalogue)), so nobody between a player and the server can serve ads of their own.
 
 - **Reward watching, never installing or tapping the store button.** Both stores forbid incentivised installs.
-- **Ads must suit the host's age rating**: set `rating`, and give each app one in the catalogue. An app's is the age its ads suit, by what they show, which is often less than the game's own store rating. A creative may have one of its own, and is shown only where both it and its app's are no higher than the host's: so an app whose creatives are rated apart carries the lowest of them.
+- **Ads must suit the host's age rating**: the network's server gives a game no ad rated above its rating in the dashboard. A game that ships a catalogue sets `rating` too, for a first run offline. An app's is the age its ads suit, by what they show, which is often less than the game's own store rating. A creative may have one of its own, and is shown only where both it and its app's are no higher than the host's: so an app whose creatives are rated apart carries the lowest of them.
 
 ## Tests
 
