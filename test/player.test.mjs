@@ -220,20 +220,16 @@ test("the ring snaps full for the end card's countdown, rather than tweening bac
   assert.equal(s.label, 3);
   assert.equal(arc.style.strokeDashoffset, -0);
   assert.deepEqual(arc.flushes, ['none'], 'the end card countdown starts full without a transition');
-  assert.equal(arc.style.transition, '', 'and its countdown tweens as ever');
+  assert.equal(arc.style.transition, '', 'and its transition is back for the countdown');
   s.advance(1);
-  assert.deepEqual(arc.flushes, ['none'], 'the end card countdown runs down smoothly');
+  assert.deepEqual(arc.flushes, ['none'], 'nothing snaps as it counts down');
   s.advance(2.2); s.click(); await s.result;
 });
 
-test("a long countdown's ring steps with the clock, with no tween to redraw the page at every refresh", async t => {
-  const s = showing(t, { endCardSecs: 3 }, { format: 'rewarded' });
-  const arc = s.nodes.get('.left');
-  s.video.currentTime = 12; s.advance(0.5);
-  assert.equal(arc.style.transition, 'none');
-  s.video.dispatch('ended'); s.advance(1);
-  assert.equal(arc.style.transition, '', "the end card's few seconds are tweened");
-  s.advance(2.2); s.click(); await s.result;
+test('the ring redraws about 30 times a second, not at every refresh of the screen', async t => {
+  const s = showing(t, {}, { format: 'rewarded' });
+  assert.match(s.root.innerHTML, /\.ring \.left \{[^}]*transition: stroke-dashoffset 100ms steps\(3\)/);
+  s.video.dispatch('ended'); s.advance(5.1); s.click(); await s.result;
 });
 
 for (const format of ['rewarded', 'interstitial']) {

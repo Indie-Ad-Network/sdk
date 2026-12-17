@@ -70,7 +70,6 @@ import { SKIP_ICON, CLOSE_ICON } from './controlIcons.js';
 
 const R = UI.radius, C = 2 * Math.PI * R;   // the ring
 const TICK = 100, GAP = 250;         // ms: the clock's step; a longer gap was time off screen, not time watched
-const TWEEN_SECS = 10;              // a countdown this short has its ring tweened between the clock's steps; a longer one's steps are too small to see, and a tween redraws the page at every refresh of the screen for as long as it runs
 const CARD_SECS = 5;                 // how long the still card stands in for a creative
 const STALL_SECS = 12;               // a video on screen and not moving for this long isn't going to
 const KEEP_SECS = 120;               // how long a playable may be played on past its time, at most
@@ -104,7 +103,7 @@ button { font-family: inherit; cursor: pointer; }
 .ring::before { content: ""; position: absolute; top: 50%; left: 50%; width: ${UI.timerBackgroundSize}px; height: ${UI.timerBackgroundSize}px; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(0,0,0,${UI.backgroundAlpha}); }
 .ring > svg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke: #fff; stroke-width: ${UI.stroke}; }
-.ring .left { fill: none; stroke: #fff; stroke-linecap: round; stroke-dasharray: ${C}; transition: stroke-dashoffset ${TICK}ms linear; }
+.ring .left { fill: none; stroke: #fff; stroke-linecap: round; stroke-dasharray: ${C}; transition: stroke-dashoffset ${TICK}ms steps(3); }   /* about 30 redraws a second: a smooth one redraws the page at every refresh of the screen */
 .ring.skippable b, .ring.closable b { background: center / ${UI.iconSize}px ${UI.iconSize}px no-repeat; }
 .ring.skippable b { background-image: url("${SKIP_ICON}"); }
 .ring.closable b { background-image: url("${CLOSE_ICON}"); }
@@ -357,12 +356,10 @@ export function play({ creative, app, html, link, ctaText, reward, format = 'rew
     // A negative offset removes the arc clockwise from twelve o'clock, matching Unity.
     // ✕'s ring is whole.
     const fraction = closing ? 0 : of > 0 ? Math.max(0, Math.min(1, gone / of)) : 1;
-    const tween = of <= TWEEN_SECS;
-    arc.style.transition = tween ? '' : 'none';
     arc.style.strokeDashoffset = -C * fraction;
     // The arc only empties as a countdown runs, and its transition is for that. One that fills again (the end card's
     // countdown after the reward's, or ✕'s) snaps full instead of tweening back up before it counts down.
-    if (tween && fraction < arcGone) { arc.style.transition = 'none'; arc.getBoundingClientRect(); arc.style.transition = ''; }
+    if (fraction < arcGone) { arc.style.transition = 'none'; arc.getBoundingClientRect(); arc.style.transition = ''; }
     arcGone = fraction;
     if (ready) {
       ring.removeAttribute('role');

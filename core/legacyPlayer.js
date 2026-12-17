@@ -69,7 +69,6 @@ import { MARK } from './mark.js';
 
 const R = 19, C = 2 * Math.PI * R;   // the ring
 const TICK = 100, GAP = 250;         // ms: the clock's step; a longer gap was time off screen, not time watched
-const TWEEN_SECS = 10;              // a longer countdown's ring steps, untweened (player.js)
 const CARD_SECS = 5;                 // how long the still card stands in for a creative
 const STALL_SECS = 12;               // a video on screen and not moving for this long isn't going to
 const KEEP_SECS = 120;               // how long a playable may be played on past its time, at most
@@ -106,7 +105,7 @@ button { font-family: inherit; cursor: pointer; }
 .ring { position: relative; width: 44px; height: 44px; flex: none; padding: 0; border: 0; background: none; color: inherit; }
 .ring svg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; transform: rotate(-90deg); }
 .ring circle { fill: #000a; stroke: #fff4; stroke-width: 4; transition: fill .15s; }
-.ring .left { fill: none; stroke: #fff; stroke-linecap: round; stroke-dasharray: ${C}; transition: stroke-dashoffset ${TICK}ms linear; }
+.ring .left { fill: none; stroke: #fff; stroke-linecap: round; stroke-dasharray: ${C}; transition: stroke-dashoffset ${TICK}ms steps(3); }   /* about 30 redraws a second (player.js) */
 .ring b { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; font: 800 17px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .ring.done circle { fill: #1f9d3a; stroke: #fff; }
 .ring.done .left { stroke: none; }
@@ -289,7 +288,6 @@ export function play({ creative, app, html, link, ctaText, reward, format = 'rew
     if (granted || (offered && !hold)) return;
     const of = hold > 0 ? HOLD_SECS : need(), gone = hold > 0 ? HOLD_SECS - hold : elapsed, left = Math.ceil(Math.max(0, of - gone));
     if (left !== shownLeft) number.textContent = shownLeft = left;
-    arc.style.transition = of <= TWEEN_SECS ? '' : 'none';
     arc.style.strokeDashoffset = C * (of > 0 ? Math.min(1, gone / of) : 1);
   };
   // Skip, in the ring's place: the game's time is nearly up (or was none)

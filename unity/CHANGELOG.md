@@ -6,6 +6,11 @@ The repository has one version, [Semantic Versioning](https://semver.org), and a
 
 Two numbers are not this one, and change only when a format does: `VERSION` in `core/wire.js` (what games send the ingest) and the catalogue's `version`. Games already released go on sending and reading the old ones.
 
+## [0.7.9] - 2026-12-17
+
+### Changed
+- **The countdown's ring redraws about 30 times a second**, however long the countdown. In 0.7.8 one of 10 seconds or less, an interstitial's usual wait among them, was still redrawn at every refresh of the screen, 90 or 120 times a second on many Android phones, and a longer one 10 times.
+
 ## [0.7.8] - 2026-12-17
 
 ### Changed
