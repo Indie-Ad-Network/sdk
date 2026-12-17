@@ -6,6 +6,12 @@ The repository has one version, [Semantic Versioning](https://semver.org), and a
 
 Two numbers are not this one, and change only when a format does: `VERSION` in `core/wire.js` (what games send the ingest) and the catalogue's `version`. Games already released go on sending and reading the old ones.
 
+## [Unreleased]
+
+### Changed
+- **An ad draws about 60 times a second at most**, where a 90 or 120 Hz Android screen had it draw at every refresh, heating the phone. A playable's `requestAnimationFrame` is held to 60 (`core/mraidShim.js`); on a 60 Hz screen nothing changes. The countdown's ring steps with its clock, ten times a second, where a tween redrew the page at every refresh for as long as it ran; a countdown of 10 seconds or less, the end card's, is tweened as before. What a playable draws from a CSS animation or a worker isn't held.
+- **A playable draws at 720p at most**: the `devicePixelRatio` it sizes its canvas by is held to what gives its page a short edge of 720 pixels (`core/mraidShim.js`). The long edge follows the page's shape, and the layout doesn't change. It's a tablet, or a playable that drew at a phone's full resolution, that draws fewer pixels for it. A playable that doesn't go by `devicePixelRatio` isn't held.
+
 ## [0.7.7] - 2026-12-16
 
 ### Changed

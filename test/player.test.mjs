@@ -226,6 +226,16 @@ test("the ring snaps full for the end card's countdown, rather than tweening bac
   s.advance(2.2); s.click(); await s.result;
 });
 
+test("a long countdown's ring steps with the clock, with no tween to redraw the page at every refresh", async t => {
+  const s = showing(t, { endCardSecs: 3 }, { format: 'rewarded' });
+  const arc = s.nodes.get('.left');
+  s.video.currentTime = 12; s.advance(0.5);
+  assert.equal(arc.style.transition, 'none');
+  s.video.dispatch('ended'); s.advance(1);
+  assert.equal(arc.style.transition, '', "the end card's few seconds are tweened");
+  s.advance(2.2); s.click(); await s.result;
+});
+
 for (const format of ['rewarded', 'interstitial']) {
   test(`${format} video ring tracks full duration before and after skip unlocks`, async t => {
     const s = showing(t, {}, { format, least: 5 });

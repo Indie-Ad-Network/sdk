@@ -69,6 +69,7 @@ import { MARK } from './mark.js';
 
 const R = 19, C = 2 * Math.PI * R;   // the ring
 const TICK = 100, GAP = 250;         // ms: the clock's step; a longer gap was time off screen, not time watched
+const TWEEN_SECS = 10;              // a longer countdown's ring steps, untweened (player.js)
 const CARD_SECS = 5;                 // how long the still card stands in for a creative
 const STALL_SECS = 12;               // a video on screen and not moving for this long isn't going to
 const KEEP_SECS = 120;               // how long a playable may be played on past its time, at most
@@ -288,6 +289,7 @@ export function play({ creative, app, html, link, ctaText, reward, format = 'rew
     if (granted || (offered && !hold)) return;
     const of = hold > 0 ? HOLD_SECS : need(), gone = hold > 0 ? HOLD_SECS - hold : elapsed, left = Math.ceil(Math.max(0, of - gone));
     if (left !== shownLeft) number.textContent = shownLeft = left;
+    arc.style.transition = of <= TWEEN_SECS ? '' : 'none';
     arc.style.strokeDashoffset = C * (of > 0 ? Math.min(1, gone / of) : 1);
   };
   // Skip, in the ring's place: the game's time is nearly up (or was none)

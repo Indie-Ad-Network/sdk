@@ -35,6 +35,42 @@ export function shim() {
     }
   }
 
+  // Drawn about 60 times a second at most. On a 90 or 120 Hz screen a web view asks for a frame at every refresh, and a playable that
+  // draws each one heats the phone for nothing its player can see. Frames between are passed over, so on a 60 Hz screen nothing
+  // is. What the playable draws from anything else (a CSS animation, a video, a worker) isn't held to this.
+  if (window.requestAnimationFrame) {
+    const refresh = window.requestAnimationFrame.bind(window);
+    const FRAME = 1000 / 60, EARLY = 2;   // ms: a refresh this little before its time is the one that was meant
+    let waiting = new Map(), drawing = new Map(), ids = 0, due = 0, asked = false;
+    const ask = () => { if (!asked) { asked = true; refresh(frame); } };
+    const frame = now => {
+      asked = false;
+      if (!waiting.size) return;
+      if (now < due - EARLY) { ask(); return; }
+      due = now < due || now > due + FRAME ? now + FRAME : due + FRAME;   // kept to the beat, so 90 Hz comes to 60 and not 45; begun again after a stall
+      drawing = waiting; waiting = new Map();
+      for (const f of drawing.values()) try { f(now); } catch (e) { setTimeout(() => { throw e; }); }   // one that fails doesn't stop the rest, and is still heard of
+      drawing.clear();
+    };
+    window.requestAnimationFrame = f => { waiting.set(++ids, f); ask(); return ids; };
+    window.cancelAnimationFrame = id => { waiting.delete(id); drawing.delete(id); };
+    if (window.webkitRequestAnimationFrame) { window.webkitRequestAnimationFrame = window.requestAnimationFrame; window.webkitCancelAnimationFrame = window.cancelAnimationFrame; }
+  }
+
+  // Drawn at 720p at most: the pixel ratio a playable sizes its canvas by is the one that gives its page a short edge of 720,
+  // where the screen's own would give more. The long edge is whatever the page's shape makes it, and nothing moves or changes
+  // size: a page is laid out in CSS pixels. Worked out as it's asked for, since the page may have no size yet. A playable that
+  // sizes its canvas by something else isn't held to this.
+  const ratio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+  if (ratio && ratio.configurable) {
+    const SHORT_EDGE = 720, own = () => ratio.get ? ratio.get.call(window) : ratio.value;
+    Object.defineProperty(window, 'devicePixelRatio', {
+      configurable: true, enumerable: true,
+      get: () => { const short = Math.min(innerWidth, innerHeight); return short > 0 ? Math.min(own(), SHORT_EDGE / short) : own(); },
+      set: value => { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, enumerable: true, writable: true, value }); },   // as the browser's own: one that's set is what was set
+    });
+  }
+
   window.mraid = {
     getVersion: () => '3.0', getState: () => 'default', isViewable: () => viewable, getPlacementType: () => 'interstitial',
     // 'ready' is said to each who asks, once: firing it to all for every one who asked started a playable with two listeners twice

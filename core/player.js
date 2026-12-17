@@ -70,6 +70,7 @@ import { SKIP_ICON, CLOSE_ICON } from './controlIcons.js';
 
 const R = UI.radius, C = 2 * Math.PI * R;   // the ring
 const TICK = 100, GAP = 250;         // ms: the clock's step; a longer gap was time off screen, not time watched
+const TWEEN_SECS = 10;              // a countdown this short has its ring tweened between the clock's steps; a longer one's steps are too small to see, and a tween redraws the page at every refresh of the screen for as long as it runs
 const CARD_SECS = 5;                 // how long the still card stands in for a creative
 const STALL_SECS = 12;               // a video on screen and not moving for this long isn't going to
 const KEEP_SECS = 120;               // how long a playable may be played on past its time, at most
@@ -356,10 +357,12 @@ export function play({ creative, app, html, link, ctaText, reward, format = 'rew
     // A negative offset removes the arc clockwise from twelve o'clock, matching Unity.
     // ✕'s ring is whole.
     const fraction = closing ? 0 : of > 0 ? Math.max(0, Math.min(1, gone / of)) : 1;
+    const tween = of <= TWEEN_SECS;
+    arc.style.transition = tween ? '' : 'none';
     arc.style.strokeDashoffset = -C * fraction;
     // The arc only empties as a countdown runs, and its transition is for that. One that fills again (the end card's
     // countdown after the reward's, or ✕'s) snaps full instead of tweening back up before it counts down.
-    if (fraction < arcGone) { arc.style.transition = 'none'; arc.getBoundingClientRect(); arc.style.transition = ''; }
+    if (tween && fraction < arcGone) { arc.style.transition = 'none'; arc.getBoundingClientRect(); arc.style.transition = ''; }
     arcGone = fraction;
     if (ready) {
       ring.removeAttribute('role');
