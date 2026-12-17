@@ -212,7 +212,7 @@ Boxes on the admin's upload form, filled in from the page: pass them to `page({ 
 | `finishEarly` | `host.done()` gives the reward at once, with the end card it always shows | The ad has an end, and reaching it is worth the reward. Off unless asked for |
 | `keepPlaying` | When time is up the ad rests under the end card, and the player may play on for up to 2 minutes | On by itself; say `false` only if the ad can't be played past its time |
 
-`host.done()` before time is up always ends the ad on the end card. With "finish early" the reward comes with it; without, the player waits out the countdown on the card. With "keep playing" the page is kept alive when time is up, so it must stop and go silent when told it isn't viewable: `pkHost`'s `onPause`. [PLAYABLE_HOST.md](../PLAYABLE_HOST.md) has the whole contract.
+`host.done()` before time is up always ends the ad on the end card. With "finish early" the reward comes with it; without, the player waits out the countdown on the card. The page goes on drawing under that card, muted, so an ending can play out behind it. When time is up, or the player skips it, the page stays under the card too, so it must stop and go silent when told it isn't viewable: `pkHost`'s `onPause`. [PLAYABLE_HOST.md](../PLAYABLE_HOST.md) has the whole contract.
 
 ## Test
 

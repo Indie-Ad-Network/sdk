@@ -97,11 +97,11 @@ the MRAID event a playable already listens for.
 
 | `houseAds` | `value` | MRAID side | Sent when |
 |---|---|---|---|
-| `'viewable'` | boolean | `mraid.isViewable()`, event `viewableChange(bool)` | the countdown pauses or resumes: app hidden, the "leave and lose the reward?" question up, the store open; and `false` when time is up |
-| `'volume'` | `0` or `100` | `mraid.getAudioVolume()`, event `audioVolumeChange(n)` | on frame load (`0` if the host is muted, else `100`); `0` when time is up; restored on Keep playing |
+| `'viewable'` | boolean | `mraid.isViewable()`, event `viewableChange(bool)` | the countdown pauses or resumes: app hidden, the "leave and lose the reward?" question up, the store open; and `false` when time is up or the player skips it |
+| `'volume'` | `0` or `100` | `mraid.getAudioVolume()`, event `audioVolumeChange(n)` | on frame load (`0` if the host is muted, else `100`); `0` under the end card; restored on Keep playing. The host mutes the page itself too (section 5) |
 
-**The playable must pause and go silent on `viewableChange(false)` and resume on `true`.** With
-`keepPlaying` the frame is not removed when time is up, so this is the only thing stopping it.
+**The playable must pause and go silent on `viewableChange(false)` and resume on `true`.** The frame
+isn't removed when time is up, so this is the only thing that stops it drawing.
 
 The rest of the `mraid` object the shim provides, all fixed answers:
 
@@ -122,31 +122,42 @@ The rest of the `mraid` object the shim provides, all fixed answers:
   first, and leaving forfeits it.
 - **Interstitial:** no reward. A close button appears after 10 seconds, unless the game says another time; the playable runs on
   until `secs` if the player stays.
-- **Time up (clock reaches `secs`), no `keepPlaying` and no `ownCard`:** the host sends `viewable: false` and
-  `volume: 0`, removes the frame, and shows its own end card (icon, name, one line, store
-  button).
+- **Time up (clock reaches `secs`), or the player skips it, no `ownCard`:** the host sends `viewable: false` and
+  `volume: 0`, and shows its own end card (icon, name, one line, store button) over the page, which stays where it is,
+  paused if it listens. With `keepPlaying`, see section 6.
 
 What `'complete'` from the playable does, first match wins:
 
 | State | Result |
 |---|---|
-| playing on after Keep playing | frame removed, end card for good |
-| reward already earned | the ad closes |
-| otherwise (before `secs`) | emits `complete`, frame removed, end card. With `finishEarly` the reward is granted now; without, the countdown runs on over the card and the reward comes at `secs` |
+| an end card of its own (`ownCard`), reward already earned | the ad closes |
+| an end card of its own, before then | it's left on it. With `finishEarly` the reward is granted now |
+| otherwise | the end card, for good, over the page. With `finishEarly` the reward is granted now; without, the countdown runs on over the card and the reward comes at `secs` |
+
+The first before `secs` emits `complete`.
+
+**A playable that has said it's done goes on drawing under the end card, until the player closes the ad**, so an ending
+can play out behind it. It gets `volume: 0` and no `viewable: false`, except while the app is hidden or the store is
+open. It's covered: it gets no touches, and nothing it says is heard.
+
+**Volume 0 is enforced.** The host mutes the page's Web Audio and its audio and video elements itself, whether or not the
+page listens for `audioVolumeChange`.
+
+Before SDK 0.8.0 a playable that was done or skipped was taken away, and the end card stood on a plain background; and
+volume 0 was only asked.
 
 ## 6. `keepPlaying`
 
-When the clock reaches `secs` on a creative with `keepPlaying`:
+When the clock reaches `secs` on a creative with `keepPlaying`, or the player skips it before then:
 
-1. **Resting.** The host sends `viewable: false` and `volume: 0`, but **keeps the frame**. The
-   end card shows over it with an extra "Keep playing" button (on the large card, whatever style
-   the creative's `endCardCta` asks for: SDK 0.6.16 on). The reward (if rewarded) has
+1. **Resting.** The end card shows over the paused page as above, with an extra "Keep playing" button (on the large card,
+   whatever style the creative's `endCardCta` asks for: SDK 0.6.16 on). The reward (if rewarded) has
    been earned at this point. Messages from the playable are ignored while resting.
 2. **Kept.** If the player presses Keep playing: the card hides, the host sends the volume back
    and `viewable: true`, emits `keep_playing`, and allows up to **120 more seconds**. The
    earned-reward tick in the bar becomes a store button; the close button closes at once.
-3. **Over.** After those 120 seconds, or on `'complete'` from the playable, the frame is
-   removed and the end card shows for good, without the Keep playing button.
+3. **Over.** After those 120 seconds the page is paused again, and on `'complete'` from the playable it goes on drawing:
+   either way the end card shows for good, without the Keep playing button.
 
 If the player doesn't press it, the ad ends from the end card as any other.
 
@@ -193,6 +204,6 @@ Example names from a three-puzzle playable: `played`, `solved_1`, `solved_2`, `s
 - A muted host: the playable hears `audioVolumeChange(0)` on load.
 - `mraid.close()` before `secs`: the end card at once; the reward with it if `finishEarly`, else when the countdown is out.
 - With `keepPlaying`: time up pauses the page under the card; Keep playing resumes it with
-  sound; 120 seconds later the frame is gone.
+  sound; 120 seconds later it's paused under the card for good.
 - `houseAds.step('a')` twice in one showing is one `step` event; a 13th name is dropped.
 - A page that touches `localStorage` doesn't throw.

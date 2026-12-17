@@ -19,12 +19,12 @@
 //             anywhere on the video, from its first frame to its last, opens the store. A server no longer
 //             says it, since players tapped through without meaning to.
 //   playable  an MRAID page in a sandboxed frame (mraidShim.js), under the bar (in landscape the bar lies over its top), for `secs`;
-//             When its time is up, or it says it's done (mraid.close()), it stops and the end
-//             card stands in its place, as after a video. One done before its time waits out the
+//             When its time is up, or it's skipped, it's paused and the end card stands over it. One that says it's done
+//             (mraid.close()) goes on drawing under the card. Either way it's muted. One done before its time waits out the
 //             rest of the countdown on the card, unless it's marked `finishEarly`: then the reward is there and then.
 //             One marked `ownCard` has an end card and a store button of its own (mraid.open()): its time up,
 //             the reward is in and it plays on, with no card of the player's, until ✕ or it says it's done.
-//             One marked `keepPlaying` is only paused under the card when its time is up, and
+//             One marked `keepPlaying` can be gone back to when its time is up or it's skipped:
 //             the card offers Keep playing: for up to KEEP_SECS more, with a store button where
 //             the ✓ was, until ✕ (or that time, or the page saying it's done) ends it
 //   the end card  the game's icon, name and line, and the store button. A creative may dress it (catalogue.js): `endCard`,
@@ -116,6 +116,7 @@ button { font-family: inherit; cursor: pointer; }
 .get:not(:has(img)) { padding-left: 16px; }
 .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .blur { position: absolute; top: -40px; right: -40px; bottom: -40px; left: -40px; background: center / cover no-repeat; filter: blur(24px) brightness(.55); }
+.covered iframe { pointer-events: none; }   /* covered: a tap beside the card's buttons isn't the playable's */
 canvas.blur { width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; }
 .playable .stage::before { content: attr(data-loading); position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; opacity: .7; }
 video, iframe { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; border: 0; }
@@ -311,8 +312,8 @@ export function play({ creative, app, html, link, ctaText, reward, format = 'rew
 
   let total = creative.secs, elapsed = 0, granted = false, closed = false, video = null, frame = null;
   let over = false;   // a video's showing is past its playing: at its end, or left for it (an overrun video, once the reward is in)
-  // a `keepPlaying` playable past its time: 'resting' under the end card, then 'kept' when the player plays on
-  let overtime = null;
+  // a playable: 'resting' under the end card, then 'kept' when the player plays on; `runsOn`, resting but still drawing, as it said it was done
+  let overtime = null, runsOn = false;
   const rewarded = format !== 'interstitial';
   // The least time the game holds the player to this ad (`least`, the placement's: pick.js leastOf, which is what a caller that says none gets).
   // A rewarded ad's is null where the game has said none.
@@ -430,23 +431,21 @@ export function play({ creative, app, html, link, ctaText, reward, format = 'rew
   // what the playable is told (mraidShim.js hears it): whether it's seen, and how loud it may be
   // `houseAds` in what's said to a playable and heard from it is the SDK's name before 0.6.0, kept: playables already made say it (mraidShim.js)
   const toFrame = (type, value) => frame?.contentWindow?.postMessage({ houseAds: type, value }, '*');
-  // A playable's time is up, or it has said it's done: it stops, and the end card takes its place.
-  // Told first, for one that listens (not viewable, no sound); then taken away, frame and all,
-  // which is the only stop a page of someone else's can't ignore: nothing goes on playing, or
-  // sounding, under the card.
-  // One marked `keepPlaying` is only paused, the first time: told, and left under the card, which
-  // offers to play on. The second time (or if it was never shown) it goes as any other.
-  function endPlayable({ rest = false } = {}) {
-    const f = frame; if (!f) return;
-    toFrame('viewable', false); toFrame('volume', 0);
-    if (rest && creative.keepPlaying) {
-      overtime = 'resting';
-      $('.more').hidden = false;
+  // A playable's time is up, it's skipped, or it has said it's done (`done`): the end card goes over it, and it's muted
+  // (mraidShim.js sees to that, whatever the page does). One that's done goes on drawing under the card, as it has an ending
+  // to show; any other is told it isn't seen, and stands still if it listens, and the card of one marked `keepPlaying` offers to
+  // play on, once. One that hasn't loaded has nothing to show, and goes.
+  function endPlayable(done = false) {
+    $('.more').hidden = done || !!overtime || !keeps; $('.get')?.setAttribute('hidden', '');
+    if (!done) toFrame('viewable', false);
+    toFrame('volume', 0);
+    if (waits.has('loading')) {
+      frame.remove(); frame = null; stage.removeAttribute('data-loading');   // nor "Loading…", which shows where there's no frame
+      wait('loading', false);   // the clock isn't left waiting for a page that won't arrive
     } else {
-      frame = null; overtime = null;
-      f.remove(); stage.removeAttribute('data-loading');   // nor "Loading…", which shows where there's no frame
-      wait('loading', false);   // one gone before it had loaded: the clock isn't left waiting for a page that won't arrive
-      $('.more').hidden = true; $('.get')?.setAttribute('hidden', '');
+      overtime = 'resting'; runsOn = done;
+      end.classList.remove('art');   // the game's own picture would hide it
+      stage.classList.add('covered');
     }
     endCard();
   }
@@ -455,7 +454,7 @@ export function play({ creative, app, html, link, ctaText, reward, format = 'rew
   function keepPlaying() {
     if (overtime !== 'resting' || endRemaining > 0) return;   // only then is there a card to put away, and a page under it
     overtime = 'kept';
-    end.hidden = true; revealCta($('.cta-panel'), false); storeBanner(false);
+    end.hidden = true; revealCta($('.cta-panel'), false); storeBanner(false); stage.classList.remove('covered');
     if ($('.get')) $('.get').hidden = false;
     total = elapsed + KEEP_SECS;
     toFrame('volume', muted ? 0 : 100); toFrame('viewable', !waits.size);
@@ -480,7 +479,7 @@ export function play({ creative, app, html, link, ctaText, reward, format = 'rew
     if (was === now) return;
     endLast = performance.now();
     if (video && !video.ended && (!over || creative.loop)) { if (now) video.pause(); else video.play().catch(() => {}); }   // not one left standing under its card
-    if (overtime !== 'resting') toFrame('viewable', !now);   // one paused under the card stays paused
+    if (overtime !== 'resting' || runsOn) toFrame('viewable', !now);   // one paused under the card stays paused
   }
   const seen = () => wait('hidden', doc.hidden);
 
@@ -489,7 +488,7 @@ export function play({ creative, app, html, link, ctaText, reward, format = 'rew
     const now = performance.now(), dt = Math.min(now - last, GAP) / 1000;
     last = now;
     if (video) { if (!over) { elapsed = video.currentTime; during(dt); } }
-    else if (!waits.size && !(granted && rewarded && overtime !== 'kept' && (!frame || elapsed >= total))) elapsed += dt;   // the reward in and its time up: nothing more to count, unless it's played on
+    else if (!waits.size && !(granted && rewarded && (!frame || overtime === 'resting' || elapsed >= total))) elapsed += dt;   // the reward in and its time up: nothing more to count, unless it's played on
     if (endRemaining > 0) {
       const endDt = Math.min(dt, Math.max(0, (now - endLast) / 1000));
       endLast = now;
@@ -497,7 +496,7 @@ export function play({ creative, app, html, link, ctaText, reward, format = 'rew
     }
     if (skips()) { if (skipAt < total && elapsed >= skipAt) offer(); }   // one shorter than that comes to its end first
     else if (!granted && elapsed >= need()) { if (rewarded && !video && need() >= total) elapsed = total; grant(); }   // its time out; or, sooner than that, a playable's reward, which plays on
-    if (frame && overtime !== 'resting' && elapsed >= total && !creative.ownCard) endPlayable({ rest: !overtime });   // its time is up (an interstitial's playable runs on past its ✕, to here): a rest the first time, the end if it was played on
+    if (frame && overtime !== 'resting' && elapsed >= total && !creative.ownCard) endPlayable();   // its time is up (an interstitial's playable runs on past its ✕, to here), or the time it was played on for
     draw();
     if (granted && rewarded && endRemaining <= 0 && (video ? over : !(kind === 'playable' && (creative.keepPlaying || elapsed < total)))) clearInterval(clock);
   }, TICK);
@@ -584,19 +583,18 @@ export function play({ creative, app, html, link, ctaText, reward, format = 'rew
   const errors = new Set();  // and what it has said went wrong
   let said = false;          // it has said it's done
   function heard(e) {
-    if (!frame || e.source !== frame.contentWindow || overtime === 'resting') return;   // paused under the card, it has nothing to say
+    if (!frame || e.source !== frame.contentWindow || overtime === 'resting') return;   // under the card, it isn't listened to
     const type = e.data?.houseAds;
     if (type === 'open') store('creative');                                 // its own URL is ignored: the catalogue's link, never the playable's
     else if (type === 'touch') emit('first_touch', { secs: secs() });
     else if (type === 'step') { const name = e.data.name; if (STEP_NAME.test(name) && !steps.has(name) && steps.size < STEPS_MAX) { steps.add(name); emit(STEP, { step: name, secs: secs() }); } }   // once a showing each
     else if (type === 'error') { const message = String(e.data.message).slice(0, 200); if (!errors.has(message) && errors.size < ERRORS_MAX) { errors.add(message); emit('fail', { why: 'playable', message }); } }   // each once, and few
     else if (type === 'complete') {
-      if (overtime === 'kept') endPlayable();   // played on, and now done: the card, for good
-      else if (granted) { if (rewarded && frame && !creative.ownCard) endPlayable(); else ask(); }   // done, its reward already in: its end card if it was still playing, else out
-      else {   // done before its time: the reward now if that's its to say, else when the countdown is out. On the card; but one with a card of its own is left on that, to be closed by ✓ or by its own close
-        if (!said) { said = true; emit('complete', { secs: secs() }); }   // once a showing: one left on its own card may say it again
+      if (!said && !overtime && elapsed < total) { said = true; emit('complete', { secs: secs() }); }   // before its time, and once a showing: one left on its own card may say it again
+      if (granted && creative.ownCard) ask();   // out: its own card has been seen
+      else {   // the reward now if that's its to say, else when the countdown is out. On the card; but one with a card of its own is left on that, to be closed by ✓ or by its own close
         if (creative.finishEarly) grant();
-        if (!creative.ownCard) endPlayable();
+        if (!creative.ownCard) endPlayable(true);
       }
     }
   }

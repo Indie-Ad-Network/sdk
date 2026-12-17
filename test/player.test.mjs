@@ -144,6 +144,45 @@ test('Keep playing leaves the unified close control available', async t => {
   s.click(); await s.result;
 });
 
+for (const [format, creative] of [['interstitial', {}], ['rewarded', { skipFrom: 5 }]]) test(`${format}: a playable that may be played on is paused under its card when it's skipped, and can be gone back to`, async t => {
+  const s = showing(t, { kind: 'playable', secs: 30, keepPlaying: true, endCardSecs: 3, ...creative }, { format, least: 5, html: '<html></html>' });
+  const heard = []; s.frame.contentWindow.postMessage = m => heard.push(`${m.houseAds} ${m.value}`);
+  s.advance(5.1); assert.equal(s.ring.getAttribute('aria-label'), 'Skip');
+  s.click();
+  assert.ok(!s.frame.removed, 'still there, under the card'); assert.deepEqual(heard, ['viewable false', 'volume 0']);
+  assert.equal(s.nodes.get('.end').hidden, false); assert.equal(s.nodes.get('.more').hidden, false);
+  s.advance(3.1); assert.equal(s.ring.getAttribute('aria-label'), 'Close');
+  assert.ok(s.nodes.get('.stage').classList.contains('covered'), 'and not to be touched');
+  s.nodes.get('.more').click(); assert.ok(!s.nodes.get('.stage').classList.contains('covered'));
+  assert.equal(s.nodes.get('.end').hidden, true); assert.deepEqual(heard.slice(2), ['volume 100', 'viewable true']);
+  s.advance(60); assert.ok(!s.frame.removed, 'played on past the time it had');
+  s.advance(61); assert.equal(s.nodes.get('.end').hidden, false); assert.equal(s.nodes.get('.more').hidden, true, 'played on once');
+  assert.ok(!s.frame.removed); assert.deepEqual(heard.slice(4), ['viewable false', 'volume 0']);
+  assert.deepEqual(s.events.filter(e => ['skip', 'keep_playing'].includes(e.name)).map(e => e.name), ['skip', 'keep_playing']);
+  s.click(); await s.result;
+});
+
+for (const keepPlaying of [true, false]) for (const [format, at] of [['interstitial', 2], ['interstitial', 8], ['rewarded', 2]]) test(`${format}: a playable done ${at} s in${keepPlaying ? ', one that may be played on,' : ''} goes on drawing under its card, muted, until it's closed`, async t => {
+  const s = showing(t, { kind: 'playable', secs: 10, keepPlaying }, { format, least: 5, html: '<html></html>' });
+  const heard = []; s.frame.contentWindow.postMessage = m => heard.push(`${m.houseAds} ${m.value}`);
+  s.advance(at); s.complete(); s.complete();
+  assert.ok(!s.frame.removed); assert.equal(s.nodes.get('.end').hidden, false); assert.equal(s.nodes.get('.more').hidden, true, 'nothing to go back to');
+  assert.deepEqual(heard, ['volume 0']);
+  s.visibility(true); s.visibility(false); assert.deepEqual(heard.slice(1), ['viewable false', 'viewable true'], 'it stops while the game is away');
+  s.advance(130); assert.deepEqual(heard.slice(3), [], 'and not for its time being up'); assert.equal(s.nodes.get('.more').hidden, true);
+  assert.deepEqual(s.events.filter(e => ['complete', 'skip', 'reward'].includes(e.name)).map(e => e.name), format === 'rewarded' ? ['complete', 'reward'] : ['complete'], 'a finish, not a skip');
+  assert.equal(s.ring.getAttribute('aria-label'), 'Close'); s.click(); await s.result;
+});
+
+test('a playable that may not be played on is paused under its card when it is skipped, with no Keep playing', async t => {
+  const s = showing(t, { kind: 'playable', secs: 30 }, { format: 'interstitial', least: 5, html: '<html></html>' });
+  const heard = []; s.frame.contentWindow.postMessage = m => heard.push(`${m.houseAds} ${m.value}`);
+  s.advance(5.1); s.click();
+  assert.ok(!s.frame.removed); assert.deepEqual(heard, ['viewable false', 'volume 0']); assert.equal(s.nodes.get('.more').hidden, true);
+  s.visibility(true); s.visibility(false); assert.equal(heard.length, 2, 'paused, it stays paused');
+  s.click(); await s.result;
+});
+
 for (const type of ['large', 'compact', 'custom']) test(`a playable that may be played on, styled ${type}, ends on the large card with Keep playing under its store button`, async t => {
   const s = showing(t, { kind: 'playable', secs: 5, keepPlaying: true, endCardCta: { type, image: 'https://example.test/button.png' } }, { html: '<html></html>', link: { url: 'https://example.test/app', via: 'sheet' }, ctaText: 'Get' });
   const markup = s.root.innerHTML, panel = markup.indexOf('class="cta-panel');

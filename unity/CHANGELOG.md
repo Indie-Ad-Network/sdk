@@ -6,6 +6,17 @@ The repository has one version, [Semantic Versioning](https://semver.org), and a
 
 Two numbers are not this one, and change only when a format does: `VERSION` in `core/wire.js` (what games send the ingest) and the catalogue's `version`. Games already released go on sending and reading the old ones.
 
+## [0.8.0] - 2026-12-17
+
+### Changed
+- **A playable stays on screen under its end card**, where one that was skipped, or said it was done, was taken away and the card stood on black. One that says it's done (`mraid.close()`) goes on drawing under the card until the ad is closed, so its ending can play out behind it; one that's skipped, or whose time is up, is told to pause. The game's own `art` is no longer put over a playable; a creative's `endCard` still is.
+- **A playable is muted by the SDK**, not only asked to be: under its end card, and all through where the game says `muted`. Its Web Audio and its audio and video elements are silenced whether or not the page listens for `audioVolumeChange`, as many made for other networks don't.
+
+### Fixed
+- **Skip offers Keep playing**, on a playable marked `keepPlaying`, as its time being up does.
+- **A playable that finishes by itself in an interstitial is counted as `complete`**, not as `skip`.
+- The comments on the events for an ad shown and hidden, and the READMEs, say how a game can draw less while an ad is up.
+
 ## [0.7.9] - 2026-12-17
 
 ### Changed

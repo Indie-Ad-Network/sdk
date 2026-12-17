@@ -71,6 +71,33 @@ export function shim() {
     });
   }
 
+  // Muted when the player says so, whether or not the page listens (few made for other networks do): what it plays through
+  // Web Audio passes one gain on its way out, and its audio and video elements are muted as they play.
+  const outs = new Map(), playing = new Set(), muted = new Map();   // a gain for each AudioContext; the elements playing; and how they were, while the volume is 0
+  if (window.AudioNode) {
+    const { connect, disconnect } = AudioNode.prototype;
+    const out = node => {
+      if (!(node instanceof AudioDestinationNode) || (window.OfflineAudioContext && node.context instanceof OfflineAudioContext)) return node;
+      let gain = outs.get(node.context);
+      if (!gain) { outs.set(node.context, gain = node.context.createGain()); gain.gain.value = volume ? 1 : 0; connect.call(gain, node); }
+      return gain;
+    };
+    AudioNode.prototype.connect = function (to, ...how) { const made = connect.call(this, out(to), ...how); return to instanceof AudioNode ? to : made; };
+    AudioNode.prototype.disconnect = function (to, ...how) { return to === undefined ? disconnect.call(this) : disconnect.call(this, out(to), ...how); };
+  }
+  const quiet = el => { if (!muted.has(el)) muted.set(el, el.muted); el.muted = true; };
+  const asItWas = el => { if (muted.has(el)) el.muted = muted.get(el); muted.delete(el); };
+  const heardFrom = el => {
+    if (!playing.has(el)) { playing.add(el); el.addEventListener('pause', () => { playing.delete(el); asItWas(el); }, { once: true }); }   // at its end too: one made for each sound isn't held
+    if (!volume) quiet(el);
+  };
+  if (window.HTMLMediaElement) {
+    const { play } = HTMLMediaElement.prototype;
+    HTMLMediaElement.prototype.play = function () { heardFrom(this); return play.call(this); };
+    addEventListener('play', e => heardFrom(e.target), true);   // one that starts by itself
+  }
+  const hush = () => { for (const gain of outs.values()) gain.gain.value = volume ? 1 : 0; playing.forEach(volume ? asItWas : quiet); };
+
   window.mraid = {
     getVersion: () => '3.0', getState: () => 'default', isViewable: () => viewable, getPlacementType: () => 'interstitial',
     // 'ready' is said to each who asks, once: firing it to all for every one who asked started a playable with two listeners twice
@@ -95,7 +122,7 @@ export function shim() {
     if (e.source !== parent) return;
     const { houseAds: type, value } = e.data ?? {};
     if (type === 'viewable' && value !== viewable) { viewable = value; fire('viewableChange', viewable); }
-    if (type === 'volume') { volume = value; fire('audioVolumeChange', volume); }
+    if (type === 'volume') { volume = value; hush(); fire('audioVolumeChange', volume); }
   });
   addEventListener('pointerdown', () => tell('touch'), { once: true, capture: true });
   addEventListener('error', e => tell('error', { message: String(e.message) }));

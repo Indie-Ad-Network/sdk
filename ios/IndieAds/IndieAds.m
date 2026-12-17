@@ -3,7 +3,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import "IndieAdsPrivate.h"
 
-static NSString* const kVersion = @"0.7.9";
+static NSString* const kVersion = @"0.8.0";
 static NSString* const kNetwork = @"https://indieadnetwork.com";   // the network's server (core/catalogue.js NETWORK; npm test checks they're the same)
 
 #define IALog(...) do { if (self.config.log) NSLog(@"[IndieAds] " __VA_ARGS__); } while (0)
