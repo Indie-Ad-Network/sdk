@@ -6,7 +6,7 @@ The repository has one version, [Semantic Versioning](https://semver.org), and a
 
 Two numbers are not this one, and change only when a format does: `VERSION` in `core/wire.js` (what games send the ingest) and the catalogue's `version`. Games already released go on sending and reading the old ones.
 
-## [Unreleased]
+## [0.7.8] - 2026-12-17
 
 ### Changed
 - **An ad draws about 60 times a second at most**, where a 90 or 120 Hz Android screen had it draw at every refresh, heating the phone. A playable's `requestAnimationFrame` is held to 60 (`core/mraidShim.js`); on a 60 Hz screen nothing changes. The countdown's ring steps with its clock, ten times a second, where a tween redrew the page at every refresh for as long as it ran; a countdown of 10 seconds or less, the end card's, is tweened as before. What a playable draws from a CSS animation or a worker isn't held.
