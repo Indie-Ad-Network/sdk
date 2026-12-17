@@ -172,10 +172,18 @@ namespace IndieAdNetwork
 		internal static bool Logging => instance != null && instance.config != null && instance.config.log;
 
 		public static event Action<IndieAdEvent> OnEvent;
+		/// <summary>
 		/// An ad is on screen, whoever showed it: pause the game's music and sound here. Called once a showing.
+		/// <para>The game goes on running, and drawing, under the ad. Consider drawing less of it here, so the phone isn't
+		/// kept busy (and warm) with frames nobody sees: <c>OnDemandRendering.renderFrameInterval = 30</c>, say, which leaves
+		/// <c>targetFrameRate</c> and the game loop alone. The SDK never changes the game's frame rate itself.</para>
+		/// </summary>
 		public static event Action OnShown;
-		/// The ad OnShown told of has closed, before Show's done callback: resume the game's sound here. Not
+		/// <summary>
+		/// The ad OnShown told of has closed, before Show's done callback: resume the game's sound here, and its drawing
+		/// if OnShown cut it down (<c>OnDemandRendering.renderFrameInterval</c> back to what it was, 1 unless set). Not
 		/// called for an ad that never appeared, so a game only resumes what it paused.
+		/// </summary>
 		public static event Action OnHidden;
 		/// What's available, or the share asked for, may have changed.
 		public static event Action OnDemandChanged;

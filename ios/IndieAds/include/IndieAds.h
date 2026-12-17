@@ -140,9 +140,11 @@ typedef NS_ENUM(NSInteger, IndieAdsOpenIn) {
 /// Every event of the player, for the game's own analytics.
 - (void)indieAdsEvent:(IndieAdEvent*)event;
 /// An ad is on screen, whoever showed it: pause the game's music and sound here. Called once a showing.
+/// The game goes on running, and drawing, under the ad. Consider drawing less of it here, or nothing, so the phone isn't
+/// kept busy (and warm) with frames nobody sees: an MTKView's paused, say. The SDK never changes the game's frame rate itself.
 - (void)indieAdsShown;
-/// The ad indieAdsShown told of has closed, before show:'s block: resume the game's sound here. Not called for an ad that
-/// never appeared, so a game only resumes what it paused.
+/// The ad indieAdsShown told of has closed, before show:'s block: resume the game's sound here, and its drawing if
+/// indieAdsShown cut it down. Not called for an ad that never appeared, so a game only resumes what it paused.
 - (void)indieAdsHidden;
 /// What's available, or the share asked for, may have changed.
 - (void)indieAdsDemandChanged;

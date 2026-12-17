@@ -68,7 +68,19 @@ IndieAds.SetConsent(IndieAds.CmpConsent() ?? false);
 
 `IndieAds.CmpConsent()` reads what the game's consent platform has kept (Google's User Messaging Platform, or any other on the IAB's framework): `true` where the player agreed or needn't be asked, `false`, or `null` where no platform has said, as in the Editor. A game with no platform passes its own dialog's answer. Without consent nothing is kept on the device: ads stream, and what's been shown is remembered only until the game closes (the web view is kept between ads for it, whatever `keepWebView` says). `consent` is true unless said, so a game with players in the UK or the EEA must say, and at `Init`: a page made before the answer has already kept things.
 
-`IndieAds.OnShown` and `IndieAds.OnHidden` say an ad is on screen and has gone, whoever showed it: a game pauses its music and sound on the one and resumes them on the other, once, rather than in every place that calls `Show`. The ad plays in a web view over the game, which keeps running under it (no other activity or window takes the app's place, as a paid network's ad does), so nothing else quiets the game. `OnHidden` comes before `Show`'s `done`, and only for an ad that appeared. `IndieAds.Offered(placement)` when a placement's button is put in front of the player.
+`IndieAds.OnShown` and `IndieAds.OnHidden` say an ad is on screen and has gone, whoever showed it: a game pauses its music and sound on the one and resumes them on the other, once, rather than in every place that calls `Show`. The ad plays in a web view over the game, which keeps running under it (no other activity or window takes the app's place, as a paid network's ad does), so nothing else quiets the game, or stops it drawing. `OnHidden` comes before `Show`'s `done`, and only for an ad that appeared. `IndieAds.Offered(placement)` when a placement's button is put in front of the player.
+
+**Consider drawing less while an ad is up.** A playable is a game of its own: with yours still drawing under it, the phone draws two at once, and a phone kept busy gets warm and slows down. The SDK never changes the game's frame rate, and these two events are the place to do it:
+
+```csharp
+using UnityEngine.Rendering;
+
+// a device only: in the Editor the stand-in ad is drawn by Unity itself
+IndieAds.OnShown += () => { if (!Application.isEditor) OnDemandRendering.renderFrameInterval = 30; };   // one frame in 30 is drawn
+IndieAds.OnHidden += () => OnDemandRendering.renderFrameInterval = 1;                                   // every frame again
+```
+
+`renderFrameInterval` is how often a frame is drawn, and nothing else: scripts go on, and `targetFrameRate` stays as it is. Lowering `targetFrameRate` instead slows the whole game loop, the SDK's callbacks with it. A coroutine waiting on `WaitForEndOfFrame` waits for a frame that's drawn.
 
 ## The ad a game was installed from
 

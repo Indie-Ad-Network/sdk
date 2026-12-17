@@ -25,7 +25,7 @@ coins.reward = @"100 coins";
 IndieAdPlacement* levelEnd = [IndieAdPlacement interstitial:@"LevelEnd"];
 levelEnd.minSecs = 5;
 config.placements = @[coins, levelEnd];
-[IndieAds setDelegate:self];   // indieAdsShown: pause the game's sound; indieAdsHidden: resume it
+[IndieAds setDelegate:self];   // indieAdsShown: pause the game's sound, and draw less, as it's under the ad; indieAdsHidden: resume both
 [IndieAds startWithViewController:gameViewController config:config];
 ```
 

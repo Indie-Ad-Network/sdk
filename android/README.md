@@ -29,8 +29,8 @@ config.placements = new IndieAdPlacement[] {
     IndieAdPlacement.interstitial("LevelEnd").maxSecs(30).minSecs(5),
 };
 IndieAds.setListener(new IndieAds.Listener() {
-    @Override public void onShown() { /* pause the game's sound */ }
-    @Override public void onHidden() { /* and resume it */ }
+    @Override public void onShown() { /* pause the game's sound, and draw less: it's under the ad */ }
+    @Override public void onHidden() { /* and resume both */ }
 });
 IndieAds.init(activity, config);   // in the activity's onCreate
 ```

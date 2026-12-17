@@ -41,6 +41,8 @@ if (granted) giveThePlayerTheirHearts();
 
 `show()` resolves `{ granted, creative, app, kind, watchedSecs }` once the layer has closed. The game gives its own reward. Call it from the tap on the offer, so a video may start with sound.
 
+The game goes on running under the layer: pause its sound before `show()` and resume it after, and consider pausing its drawing too. A playable is a game of its own, and a phone drawing both at once gets warm and slows down. The SDK never changes the game's frame rate itself.
+
 Nothing rated above the game's age rating in the dashboard is shown in it; `rating: '4+'` here is for a game that wants to be stricter.
 
 There are no addresses to set (0.7.7): the network's are built in. A game that already names its `catalogue` is as it was, with only the `ingest` and `mix` it names. `ingest: null` counts nothing; a game being tried out uses `test` instead.

@@ -57,11 +57,17 @@ public final class IndieAds {
     public static abstract class Listener {
         /** Every event of the player, for the game's own analytics. */
         public void onEvent(IndieAdEvent event) {}
-        /** An ad is on screen, whoever showed it: pause the game's music and sound here. Called once a showing. */
+        /**
+         * An ad is on screen, whoever showed it: pause the game's music and sound here. Called once a showing.
+         *
+         * <p>The game goes on running, and drawing, under the ad. Consider drawing less of it here, or nothing, so the
+         * phone isn't kept busy (and warm) with frames nobody sees: a GLSurfaceView's RENDERMODE_WHEN_DIRTY, say. The
+         * SDK never changes the game's frame rate itself.
+         */
         public void onShown() {}
         /**
-         * The ad onShown told of has closed, before show's callback: resume the game's sound here. Not called for an ad
-         * that never appeared, so a game only resumes what it paused.
+         * The ad onShown told of has closed, before show's callback: resume the game's sound here, and its drawing if
+         * onShown cut it down. Not called for an ad that never appeared, so a game only resumes what it paused.
          */
         public void onHidden() {}
         /** What's available, or the share asked for, may have changed. */
