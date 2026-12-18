@@ -289,6 +289,16 @@ for (const format of ['rewarded', 'interstitial']) {
   });
 }
 
+for (const [format, creative] of [['interstitial', {}], ['rewarded', { skipFrom: 5 }]]) test(`${format} playable ring tracks its full time before and after Skip or the reward`, async t => {
+  const s = showing(t, { kind: 'playable', secs: 30, ...creative }, { format, least: 5, html: '<html></html>' });
+  const arc = s.nodes.get('.left'), circumference = 2 * Math.PI * 19, gone = () => -arc.style.strokeDashoffset / circumference;
+  assert.equal(s.label, 5);
+  s.advance(2); assert.equal(s.label, 3); assert.ok(Math.abs(gone() - 2 / 30) < 0.01);
+  s.advance(3.1); assert.equal(s.ring.getAttribute('aria-label'), 'Skip'); assert.ok(Math.abs(gone() - 5.1 / 30) < 0.01, 'not whole, nor gone, at Skip');
+  s.advance(10); assert.ok(Math.abs(gone() - 15.1 / 30) < 0.01, 'and it keeps going');
+  s.click(); s.advance(3.1); s.click(); await s.result;
+});
+
 test('a playable keeps its size while the store is over it, whichever way the screen turns', async t => {
   let closeStore;
   const ad = showing(t, { kind: 'playable', secs: 30 }, { html: '<p></p>', link: { url: 'https://example.test/app', via: 'sheet' }, openStore: () => new Promise(done => { closeStore = done; }) });

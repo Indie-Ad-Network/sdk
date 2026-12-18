@@ -55,7 +55,7 @@
 // The single control is disabled until eligible, then offers Skip while the ad is still
 // playing and ✕ once it stands ended. Escape or platform back can still ask to leave early.
 // The clock counts only time on screen: hidden, or asking, or with the store open, it waits.
-// The number counts down to skip eligibility; the ring tracks the full video even after Skip appears.
+// The number counts down to skip eligibility; the ring tracks the full video or playable even after Skip appears.
 //
 // In a shadow root, so the host's CSS can't reach in, and this CSS can't leak out.
 import { withShim } from './mraidShim.js';
@@ -350,10 +350,10 @@ export function play({ creative, app, html, link, ctaText, reward, format = 'rew
     ring.classList.toggle('closable', closing);
     const eligibleIn = granted ? 0 : Math.max(0, need() - elapsed);
     const endIsLonger = endRemaining > 0 && endRemaining >= eligibleIn;
-    // Playback progress spans the entire video, independently of skip eligibility.
-    const playingVideo = !!video && !over;
-    const of = playingVideo ? total : endIsLonger ? endSecs : need();
-    const gone = playingVideo ? elapsed : endIsLonger ? endSecs - endRemaining : elapsed;
+    // The ring spans the whole of what's playing, a video or a playable on screen, whenever Skip or the reward comes.
+    const playing = (!!video && !over) || (kind === 'playable' && !!frame && overtime == null);
+    const of = playing ? total : endIsLonger ? endSecs : need();
+    const gone = playing ? elapsed : endIsLonger ? endSecs - endRemaining : elapsed;
     // A negative offset removes the arc clockwise from twelve o'clock, matching Unity.
     // ✕'s ring is whole.
     const fraction = closing ? 0 : of > 0 ? Math.max(0, Math.min(1, gone / of)) : 1;

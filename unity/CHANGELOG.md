@@ -6,7 +6,10 @@ The repository has one version, [Semantic Versioning](https://semver.org), and a
 
 Two numbers are not this one, and change only when a format does: `VERSION` in `core/wire.js` (what games send the ingest) and the catalogue's `version`. Games already released go on sending and reading the old ones.
 
-## [Unreleased]
+## [0.8.2] - 2026-12-18
+
+### Changed
+- **A playable's ring runs over its whole time, as a video's does.** The number counts down to Skip (an interstitial's) or the reward (a rewarded playable that may be left early); the ring went with it, emptying there. Now it empties at the playable's end, and goes on after Skip or the reward comes.
 
 ### Fixed
 - **A player whose storage can't be written is downloaded the same ads ahead each session.** Their seed for the order ads are downloaded in (0.8.1) couldn't be kept, so a new one was drawn every session, and other ads were downloaded each time. One that can't be kept is now 0, the same every session.
