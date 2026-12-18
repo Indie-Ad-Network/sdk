@@ -133,8 +133,9 @@ test("demand: a placement's own share; nothing once today's limit is seen, or ev
 });
 
 // ---- a host with a paid network too: whose slot it is ----
-test('turn: a game owed comes first, then the share by chance, else the paid network; nothing ready is always the paid network', () => {
-  assert.equal(turn({ share: 0, available: 2, owed: ['pone'] }, () => 0.99), 'owed', 'whatever the share');
+test('turn: the share by chance, else the paid network, a game owed or not; nothing ready is always the paid network', () => {
+  assert.equal(turn({ share: 0, available: 2, owed: ['pone'] }, () => 0.99), null, 'a game owed never jumps the paid network');
+  assert.equal(turn({ share: 0.3, available: 2, owed: ['pone'] }, () => 0.29), 'share');
   assert.equal(turn({ share: 0.3, available: 2, owed: [] }, () => 0.29), 'share');
   assert.equal(turn({ share: 0.3, available: 2, owed: [] }, () => 0.3), null);
   assert.equal(turn({ share: 1, available: 0, owed: [] }, () => 0), null);

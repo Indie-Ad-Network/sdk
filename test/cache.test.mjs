@@ -44,7 +44,7 @@ test('a size the catalogue does not say is taken as a 30 s video', () => {
   assert.deepEqual(plan({ entries: [], creatives, wanted: creatives, budget: 10 * MB }).fetch, [creatives[0]]);
 });
 
-test("wanted: every placement's likeliest first, then the likeliest of the rest, `keep` in all", () => {
+test("wanted: a first for every placement, then the rest, `keep` in all, in this player's own order", () => {
   const cat = validate({
     apps: { tcb: { name: 'G1', own: true, ios: { id: 1 } }, rodeo: { name: 'Rodeo', ios: { id: 2 } } },
     creatives: [
@@ -55,11 +55,13 @@ test("wanted: every placement's likeliest first, then the likeliest of the rest,
     ],
   });
   const base = { catalogue: cat, host: 'tca', now: 0 };
-  const ids = o => wanted({ ...base, ...o }).map(x => x.id);
-  assert.deepEqual(ids({}), ['tcb-30', 'tcb-play', 'rodeo-15']);
-  // the 15 s placement can only take the short ones: its best is kept, though two longer ones outweigh it
-  assert.deepEqual(ids({ placements: { saveMe: { maxSecs: 30 }, jobs: { maxSecs: 15 } }, keep: 2 }), ['tcb-30', 'rodeo-15']);
-  assert.deepEqual(ids({ placements: { saveMe: { maxSecs: 30 }, jobs: { maxSecs: 15 } } }), ['tcb-30', 'rodeo-15', 'tcb-play']);
+  const ids = (o, seed = 7) => wanted({ ...base, history: { seed }, ...o }).map(x => x.id);
+  assert.equal(ids({}).length, 3); assert.deepEqual(ids({}), ids({}), 'the same order each time, for the same player');
+  const seeds = Array.from({ length: 50 }, (_, i) => i);
+  assert.ok(new Set(seeds.map(s => ids({ keep: 1 }, s)[0])).size > 1, 'and not the same for every player');
+  // the 15 s placement can only take the short ones: one of them is kept, whatever the order of the rest
+  const two = { saveMe: { maxSecs: 30 }, jobs: { maxSecs: 15 } }, short = ['rodeo-15', 'tcb-15'];
+  for (const s of seeds) { const got = ids({ placements: two, keep: 2 }, s); assert.equal(got.length, 2); assert.ok(got.some(id => short.includes(id)), String(s)); }
 });
 
 // As much of IndexedDB as the cache uses: two stores, requests that succeed a moment later.

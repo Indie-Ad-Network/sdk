@@ -40,7 +40,7 @@ Then, at each ad break:
 }];
 ```
 
-`showIfWanted:` is the whole of a slot: it decides whose turn it is (a game your studio owes showings first, else the share, rolled once), shows the network's ad on its turn, and calls back exactly once, on the main thread, whatever happens. `result.via` is `@"house"` when the network's ad was shown. A game that decides for itself asks `wants:` and then calls `show:`, which returns NO when nothing will be shown (and then calls nothing back). The rest is as the [Unity package](../unity/README.md) says: `demandFor:`, `offered:`, `setTest:`, `setConsent:`, `cmpConsent`, `moreGamesUrl`, `showMoreGames:`, `shutdown`, and on the delegate `indieAdsEvent:` and `indieAdsDemandChanged`. `setMuted:` and `setLanguage:` take what Unity asks through a function, for the next ad. `getInstallCampaign:` is Android's, and always nil here.
+`showIfWanted:` is the whole of a slot: it decides whose turn it is (by the share, rolled once), shows the network's ad on its turn, and calls back exactly once, on the main thread, whatever happens. `result.via` is `@"house"` when the network's ad was shown. A game that decides for itself asks `wants:` and then calls `show:`, which returns NO when nothing will be shown (and then calls nothing back). The rest is as the [Unity package](../unity/README.md) says: `demandFor:`, `offered:`, `setTest:`, `setConsent:`, `cmpConsent`, `moreGamesUrl`, `showMoreGames:`, `shutdown`, and on the delegate `indieAdsEvent:` and `indieAdsDemandChanged`. `setMuted:` and `setLanguage:` take what Unity asks through a function, for the next ad. `getInstallCampaign:` is Android's, and always nil here.
 
 ### Threads
 

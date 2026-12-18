@@ -6,6 +6,13 @@ The repository has one version, [Semantic Versioning](https://semver.org), and a
 
 Two numbers are not this one, and change only when a format does: `VERSION` in `core/wire.js` (what games send the ingest) and the catalogue's `version`. Games already released go on sending and reading the old ones.
 
+## [0.8.1] - 2026-12-18
+
+### Changed
+- **Every studio is as likely as every other, however many games and creatives it has.** A creative was drawn by its own weight, so a game with five creatives came up five times as often as a game with one. Now a studio is drawn first, then one of its games by its part of the studio (an app's `part`, the catalogue's; alike where it says none), then one of that game's creatives by its weight against the game's others (a creative's `inGame`, else its `weight`). Each is among what this player can be shown here: a game with nothing to show gives its part to its studio's others. A game's `bid`, what the exchange says it's owed, and its own studio's ×2 lift the game; a video of the wrong shape still counts half. A developer's test still draws a kind first.
+- **A game owed showings no longer jumps the paid network.** `ShowIfWanted` (Unity, Android, iOS) and `show(…, { paid })` put a game this studio owed first whenever one of its ads was ready, whatever the share, so any debt at all took slots from the paid network. Now the slot is the network's by the share alone: higher while the studio owes, as its split while owing says, with the games owed likelier within it. `demand().owed` still names them, for a game that decides the order itself.
+- **The few creatives downloaded ahead are drawn by chance, in an order of each player's own.** They were the likeliest, the same few for every player, so a studio whose chance was spread over many creatives was downloaded last. Each player's history keeps a seed, so the order stays the same from session to session and nothing is downloaded again and again.
+
 ## [0.8.0] - 2026-12-17
 
 ### Changed

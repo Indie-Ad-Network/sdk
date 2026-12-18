@@ -35,7 +35,7 @@
 // the ingest runs mix() over its rows, and a game with no ingest to ask runs it over none,
 // which gives `share`.
 //
-// A game owed showings is also likelier to be the one picked: `boost` (pick.js).
+// A game owed showings is also likelier to be the one picked: `boost` (pick.js). It isn't put ahead of a paid network.
 
 import { studioOf } from './catalogue.js';
 
@@ -109,13 +109,13 @@ export function believed(answer) {
   return { share: clamp(answer.share, 0, 1), boost, placements, owedTo };
 }
 // Whose slot this is, for a host with a paid network too: `demand` is index.js demand()'s answer.
-//   'owed'   a game we owe showings has an ad ready: it comes first, whatever the share
 //   'share'  the house's share of the slots came up (`rand`, Math.random's shape)
 //   null     the paid network's
-// Nothing ready to show is never a reason to pass over a paid ad.
+// Nothing ready to show is never a reason to pass over a paid ad. A game owed showings doesn't jump the paid network
+// (before 0.8.1 it came first whenever one of its ads was ready): what's owed raises the share, and makes the games
+// owed likelier within it (`boost`).
 export function turn(demand, rand = Math.random) {
   if (!demand?.available) return null;
-  if (demand.owed?.length) return 'owed';
   return rand() < demand.share ? 'share' : null;
 }
 // a placement's share of what was believed: its own, or the host's

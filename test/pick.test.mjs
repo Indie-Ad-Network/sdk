@@ -95,12 +95,44 @@ test("by weight: a game of the host's own studio counts double there and nowhere
     for (let i = 0; i < n; i++) { const id = pick({ ...base, catalogue, host, aspect, rand: () => (i + 0.5) / n }).id; seen[id] = (seen[id] ?? 0) + 1; }
     return seen;
   };
-  assert.deepEqual(count('9:16', 1200), { 'tcb-15': 400, 'tcb-30-wide': 200, 'pr-play': 400, 'rodeo-15': 200 });
-  assert.deepEqual(count('16:9', 1100), { 'tcb-15': 200, 'tcb-30-wide': 400, 'pr-play': 400, 'rodeo-15': 100 });
+  // ours (tcb, pr) ×2 against theirs (rodeo): each studio's 1 shared by its games, tcb's half by its two ads, the wide one at half
+  assert.deepEqual(count('9:16', 1100), { 'tcb-15': 200, 'tcb-30-wide': 100, 'pr-play': 400, 'rodeo-15': 400 });
+  assert.deepEqual(count('16:9', 900), { 'tcb-15': 100, 'tcb-30-wide': 200, 'pr-play': 400, 'rodeo-15': 200 });
   // in another studio's game `own` counts for nothing, and that studio's own game is the one that counts double
-  assert.deepEqual(count('9:16', 900, 'rodeo2'), { 'tcb-15': 200, 'tcb-30-wide': 100, 'pr-play': 200, 'rodeo-15': 400 });
-  assert.equal(cardFor({ ...base, catalogue, host: 'rodeo2', rand: () => 0.6 }).app, 'rodeo');   // of tcb, pr, rodeo × 2: the still card likewise
-  assert.deepEqual(count('9:16', 700, 'elsewhere'), { 'tcb-15': 200, 'tcb-30-wide': 100, 'pr-play': 200, 'rodeo-15': 200 });
+  assert.deepEqual(count('9:16', 2300, 'rodeo2'), { 'tcb-15': 200, 'tcb-30-wide': 100, 'pr-play': 400, 'rodeo-15': 1600 });
+  assert.equal(cardFor({ ...base, catalogue, host: 'rodeo2', rand: () => 0.6 }).app, 'rodeo');   // of ours a third each, rodeo × 2: the still card likewise
+  assert.deepEqual(count('9:16', 1500, 'elsewhere'), { 'tcb-15': 200, 'tcb-30-wide': 100, 'pr-play': 400, 'rodeo-15': 800 });
+});
+
+test("every studio as likely as every other, however many games and ads: its games by their part, a game's ads by their own weight", () => {
+  const apps = { a: { name: 'A', studio: 's', ios: { id: 1 } }, b: { name: 'B', studio: 's', ios: { id: 2 } }, x: { name: 'X', studio: 't', ios: { id: 3 } } };
+  const ad = (id, app, more = {}) => ({ id, app, kind: 'video', secs: 15, src: `${id}.mp4`, ...more });
+  const count = (catalogue, n, o = {}) => {
+    const seen = {};
+    for (let i = 0; i < n; i++) { const id = pick({ catalogue: validate(catalogue), host: 'elsewhere', now: NOW, rand: () => (i + 0.5) / n, ...o }).id; seen[id] = (seen[id] ?? 0) + 1; }
+    return seen;
+  };
+  // five ads of one game against one of another studio's: half each
+  assert.deepEqual(count({ apps, creatives: [...[1, 2, 3, 4, 5].map(i => ad(`a${i}`, 'a')), ad('x1', 'x')] }, 1000), { a1: 100, a2: 100, a3: 100, a4: 100, a5: 100, x1: 500 });
+  // the server's word, where it says: a game's part of its studio and its bid, an ad's weight in its game (not the `weight` releases before read)
+  const said = { apps: { ...apps, a: { ...apps.a, part: 0.75 }, b: { ...apps.b, part: 0.25 }, x: { ...apps.x, bid: 2 } },
+    creatives: [ad('a1', 'a', { inGame: 3, weight: 0.1 }), ad('a2', 'a', { inGame: 1, weight: 0.1 }), ad('b1', 'b'), ad('x1', 'x')] };
+  assert.deepEqual(count(said, 1200), { a1: 225, a2: 75, b1: 100, x1: 800 });
+  // a game with nothing here gives its part to its studio's others; and the exchange's boost lifts a game
+  assert.deepEqual(count(said, 1200, { placement: { kinds: ['video'] }, history: { shown: { b1: [NOW - 1, NOW - 2] } } }), { a1: 300, a2: 100, x1: 800 });
+  assert.deepEqual(count(said, 2000, { boost: { a: 3, b: 3 } }), { a1: 675, a2: 225, b1: 300, x1: 800 }, 'x bids 2, s is owed ×3');
+  // a game at 0: never, and its studio's others no more for it
+  const none = { ...said, apps: { ...said.apps, a: { ...apps.a, part: 0 }, b: { ...apps.b, part: 1 } } };
+  assert.deepEqual(count(none, 300), { b1: 100, x1: 200 });
+});
+
+test("what's downloaded ahead is drawn by chance, once for each player: a studio's many ads together as likely early as another's one", () => {
+  const apps = { a: { name: 'A', studio: 's', ios: { id: 1 } }, x: { name: 'X', studio: 't', ios: { id: 2 } }, y: { name: 'Y', studio: 'u', ios: { id: 3 } }, z: { name: 'Z', studio: 'v', ios: { id: 4 } } };
+  const ad = (id, app) => ({ id, app, kind: 'video', secs: 15, src: `${id}.mp4` });
+  const catalogue = validate({ apps, creatives: [...[1, 2, 3, 4, 5, 6].map(i => ad(`a${i}`, 'a')), ad('x1', 'x'), ad('y1', 'y'), ad('z1', 'z')] });
+  const firsts = {}, n = 4000;
+  for (let seed = 0; seed < n; seed++) { const app = wanted({ catalogue, host: 'elsewhere', now: NOW, keep: 1, history: { seed } })[0].app; firsts[app] = (firsts[app] ?? 0) + 1; }
+  for (const app of 'axyz') assert.ok(Math.abs(firsts[app] / n - 0.25) < 0.03, `${app}: ${firsts[app]}`);
 });
 
 test('nothing to show: null, and the card is any game the player may see', () => {
@@ -179,7 +211,6 @@ test("a developer's test sees every kind: a kind first, each as likely, and the 
     { id: 'rodeo-wide', app: 'rodeo', kind: 'video', secs: 15, src: 'w.mp4', aspect: '16:9' },
   ] });
   assert.deepEqual(few(many), ['playable', 'video']);   // the one video, a wrong shape and light, is downloaded all the same
-  assert.deepEqual(wanted({ ...base, catalogue: many, placements, keep: 2 }).map(c => c.kind), ['playable', 'playable']);   // and for a player, not
   // more placements than are kept, each with a playable of its own first: the video is downloaded all the same
   const three = { a: { kinds: ['playable'] }, b: { kinds: ['playable'] }, c: {} };
   const spread = validate({ apps: cat.apps, creatives: [...['a', 'b', 'c'].map((x, i) => ({ id: `pr-${x}`, app: 'pr', kind: 'playable', secs: 30, src: `${x}.html`, weight: 3 - i })),

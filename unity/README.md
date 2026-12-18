@@ -9,7 +9,7 @@ The package's player (`core/`, as one page: `Runtime/Resources/IndieAdsPlayer.ht
 Add the package by its git URL. In Unity: Window → Package Manager → **+** → *Add package from git URL…*, and paste:
 
 ```
-https://github.com/Indie-Ad-Network/sdk.git?path=/unity#v0.8.0
+https://github.com/Indie-Ad-Network/sdk.git?path=/unity#v0.8.1
 ```
 
 What follows the `#` is the release (`CHANGELOG.md` has each): it's how a game stays on the version it was tested with. If the Android build is minified, keep the web view's Java side, which is reached by name: `-keep class com.indieadnetwork.sdk.** { *; }` in `proguard-user.txt`. The package never asks what else is on a device, so nothing is added to the Android manifest's `<queries>` or to `Info.plist`.
@@ -37,7 +37,7 @@ IndieAds.ShowIfWanted("FreeCoins", result => {
 
 Nothing rated above the game's age rating in the dashboard is shown in it; `rating = "4+"` is for a game that wants to be stricter. There are no addresses to set (0.7.7): the network's are built in. `ingestUrl = ""` counts nothing, and `reportUrl` can then say where a test showing's reports go (`"https://indieadnetwork.com/flag"`).
 
-`ShowIfWanted` (0.7.1) is the whole of a slot: it decides whose turn it is, shows the network's ad on its turn, and calls back exactly once whatever happens, so there's one place to fall back to the paid network. The turn is the network's when a game your studio owes showings has an ad ready (theirs is shown), else by the share, rolled once. Declined, the callback comes before `ShowIfWanted` returns. `result.via` is `"house"` when the network's ad was shown.
+`ShowIfWanted` (0.7.1) is the whole of a slot: it decides whose turn it is, shows the network's ad on its turn, and calls back exactly once whatever happens, so there's one place to fall back to the paid network. The turn is the network's by the share, rolled once: higher while your studio owes showings. Declined, the callback comes before `ShowIfWanted` returns. `result.via` is `"house"` when the network's ad was shown.
 
 A game that decides for itself (a waterfall of networks, say) asks and shows in two steps, as before 0.7.1:
 

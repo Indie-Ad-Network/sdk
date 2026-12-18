@@ -97,7 +97,7 @@ A game with other ads to show (a paid network's) hands that network to `show()`,
 const { granted, via } = await ads.show('saveMe', { paid: () => myNetwork.showRewarded() });
 ```
 
-`paid()` resolves `{ granted }` once its ad has been shown and closed, or `null` when it has none. Each time: a game this studio **owes** showings goes first, if one of its ads is ready; else the house's `share` of the slots, by chance; else the paid network, and if it has none, a house ad after all. `via` says which it was. A game owed is under every limit the others are (a creative's `capPerDay`, the game's rest, the player's `perDay`): past them its ad isn't ready, so it isn't first. To decide it yourself, ask without showing:
+`paid()` resolves `{ granted }` once its ad has been shown and closed, or `null` when it has none. Each time: the house's `share` of the slots, by chance; else the paid network, and if it has none, a house ad after all. `via` says which it was. While this studio **owes** showings the share is higher and the games owed are likelier within it, but they never jump the paid network (before 0.8.1 they did). To decide it yourself, ask without showing:
 
 ```js
 const { share, available, owed } = await ads.demand('saveMe');
@@ -193,7 +193,7 @@ One JSON file on a server, shared by every game, so changing what's shown never 
 }
 ```
 
-Which creative shows is decided in `core/pick.js`: in date, not the host, not rated above it, not resting, under its daily cap, no longer than the placement takes; then by weight, and never the same one twice running. A video cut for the other shape of screen isn't left out: it plays letterboxed, and counts for half its weight. Unless its studio says never (`aspectOnly`): then it's shown only where the screen is its shape.
+Which creative shows is decided in `core/pick.js`: in date, not the host, not rated above it, not resting, under its daily cap, no longer than the placement takes; then by chance, and never the same one twice running: a studio first, every studio as likely as every other however many games and ads it has, then one of its games by its `part`, then one of that game's creatives by its weight (`inGame`, else `weight`). A game is lifted by its `bid`, by what the exchange says it's owed, and twice over in its own studio's games. The few creatives downloaded ahead are drawn the same way, in an order of each player's own. A video cut for the other shape of screen isn't left out: it plays letterboxed, and counts for half its weight. Unless its studio says never (`aspectOnly`): then it's shown only where the screen is its shape.
 
 ## Creatives
 
@@ -226,7 +226,7 @@ A player's report of an ad (the ⓘ on it) goes to `/flag` beside the ingest, or
 
 ## The cache
 
-Create it at boot and it downloads the creatives likeliest to be shown (each placement's best, three in all), on a network that costs the player nothing, into IndexedDB; an ad then plays from the device, with or without a signal. Before the first download finishes, the still card plays instead: nothing streams. `tools/stamp-catalogue.mjs` writes each creative's `bytes` and `sha256` into the catalogue, which is how a file is known wherever it's hosted and how a bad download is refused.
+Create it at boot and it downloads a few of the creatives the player may be shown (one for each placement, three in all, drawn by how likely each is to be shown, in an order of the player's own), on a network that costs the player nothing, into IndexedDB; an ad then plays from the device, with or without a signal. Before the first download finishes, the still card plays instead: nothing streams. `tools/stamp-catalogue.mjs` writes each creative's `bytes` and `sha256` into the catalogue, which is how a file is known wherever it's hosted and how a bad download is refused.
 
 `catalogue` is the server's URL. The last copy fetched is kept for a player who is offline, and one that comes empty (a first run offline, or a server that didn't answer in time) is asked for again by `refresh()` and `offered()`, at most once a minute: each then returns the promise of it (else `null`), and what's wanted is downloaded once it's in.
 

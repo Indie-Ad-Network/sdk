@@ -11,18 +11,19 @@
 //                                              interstitial, not to be left before a later second than the game's (`minSecs`)
 //      for a player under 13, who is one   8. the one shown last, if there's another
 //   4. its game is resting: shown too often with no store tap (history.js)
-// Of those left, one by weight: its own `weight`, a game of the host's own studio × OWN_BOOST, and a video of the
-// wrong shape for the screen × WRONG_SHAPE (it plays letterboxed: worse, but not nothing; one marked `aspectOnly` isn't shown at all), and
-// `boost[app]` where the exchange says a game is owed showings (exchange.js).
+// Of those left, one by chance (chances): a studio first, every studio as likely as every other however many games and
+// ads it has; then one of its games, by its part of the studio; then one of that game's ads, by its weight against the
+// game's others. A game is lifted by its bid where the player is, by `boost[app]` where the exchange says it's owed
+// showings (exchange.js), and × OWN_BOOST in a game of its own studio; and a video of the wrong shape for the screen
+// counts × WRONG_SHAPE (it plays letterboxed: worse, but not nothing; one marked `aspectOnly` isn't shown at all).
 //
-// `among`, a set of games: only theirs (index.js, when a game owed showings goes first), and
+// `among`, a set of games: only theirs (index.js show(), for a host that decides the order itself), and
 // under every rule above: being owed lifts no cap and ends no rest.
 //
 // `test`, a developer trying the ads out, drops the rules about this player and this host: 2, 4, 5,
 // `perDay` and a creative's own `hosts`. So the host's own ads play too, on a device that has every game. And it sees
-// every kind there is, not mostly the commonest: each kind's weights are made to add up to one, so a video and a playable
-// are as likely as each other, and each is by weight within its kind; and the likeliest of each kind is among those
-// downloaded ahead (`wanted`).
+// every kind there is, not mostly the commonest: a kind first, a video and a playable as likely as each other, and then
+// by chance within it; and one of each kind is among those downloaded ahead (`wanted`).
 import { studioOf } from './catalogue.js';
 
 export const DAY = 864e5;
@@ -97,35 +98,78 @@ const weighted = (list, weightOf, rand) => {
   for (const x of list) if ((at -= weightOf(x)) < 0) return x;
   return list[list.length - 1];   // by index: the oldest web views a game of ours runs on have no at()
 };
-// a game of the host's own studio, in any studio's games: its own come first there, and nowhere else
-const appWeight = (catalogue, host, app) => studioOf(catalogue, app) === studioOf(catalogue, host) ? OWN_BOOST : 1;
+// What the server says of a game and an ad, from 0.8.1 (a catalogue that doesn't say is taken as alike): a game's `part`
+// of its studio (its studio's games together 1) and its `bid` where the player is (both checked as the catalogue is read);
+// an ad's `inGame`, its own weight against its game's others. An ad's `weight` is what releases before read, all of that
+// in one number, which can't be taken apart again: it stands for `inGame` where a catalogue has none, as in a build's own copy.
+const inGame = c => c.inGame ?? c.weight ?? 1;
+const shapeOf = (c, aspect) => wrongShape(c, aspect) ? WRONG_SHAPE : 1;
 
-const creativeWeight = (c, o) => (c.weight ?? 1) * appWeight(o.catalogue, o.host, c.app) * (o.boost?.[c.app] ?? 1) * (wrongShape(c, o.aspect) ? WRONG_SHAPE : 1);
+// How likely each of `games` (ids) is, as a game is drawn: its studio as likely as any other, shared by its games here
+// by their parts, and lifted by its bid, by `boost` where the exchange says it's owed showings, and × OWN_BOOST in a game
+// of its own studio. Map game → a number.
+function gameChances(games, { catalogue, host, boost }) {
+  const mine = studioOf(catalogue, host), studio = new Map(games.map(app => [app, studioOf(catalogue, app)])), parts = new Map();
+  const part = app => catalogue.apps[app]?.part ?? 1;
+  for (const app of games) parts.set(studio.get(app), (parts.get(studio.get(app)) ?? 0) + part(app));
+  return new Map(games.map(app => { const of = parts.get(studio.get(app)); return [app, of > 0 ? part(app) / of * (catalogue.apps[app]?.bid ?? 1) * (studio.get(app) === mine ? OWN_BOOST : 1) * (boost?.[app] ?? 1) : 0]; }));
+}
 
-// One of them, by weight; `rand` is Math.random's shape. null when there's nothing to show.
+// Each of `list`'s chance, as pick() draws it: Map creative → a number, by which it's drawn. A studio's part is shared
+// by its games here, a game's by its ads here: one this player or placement can't be shown leaves its part to the rest.
+function chances(list, o) {
+  const games = new Map();   // a game's ads here, and their weights together
+  for (const c of list) { const g = games.get(c.app) ?? games.set(c.app, { ads: [], sum: 0 }).get(c.app); g.ads.push(c); g.sum += inGame(c); }
+  const game = gameChances([...games.keys()].filter(app => games.get(app).sum > 0), o), out = new Map();
+  for (const [app, g] of games) for (const c of g.ads) out.set(c, (game.get(app) ?? 0) * inGame(c) * shapeOf(c, o.aspect) / (g.sum || 1));
+  if (!o.test) return out;
+  // a developer's test: each kind's together 1, so each is as likely; a kind that comes to nothing, nothing, rather than 0 / 0
+  const kinds = {};
+  for (const [c, n] of out) kinds[c.kind] = (kinds[c.kind] ?? 0) + n;
+  for (const [c, n] of out) out.set(c, kinds[c.kind] > 0 ? n / kinds[c.kind] : 0);
+  return out;
+}
+
+// One of them, by chance; `rand` is Math.random's shape. null when there's nothing to show.
 export function pick(o) {
   let list = eligible(o);
   if (list.length > 1) list = list.filter(c => c.id !== o.history?.last);
   if (!list.length) return null;
-  const ofKind = {};
-  if (o.test) for (const c of list) ofKind[c.kind] = (ofKind[c.kind] ?? 0) + creativeWeight(c, o);
-  // a kind whose every creative weighs nothing (paused by its weight) weighs nothing, rather than 0 / 0
-  const weight = c => { const w = creativeWeight(c, o), of = ofKind[c.kind]; return of === undefined ? w : of > 0 ? w / of : 0; };
-  return weighted(list, weight, o.rand ?? Math.random);
+  const chance = chances(list, o);
+  return weighted(list, c => chance.get(c), o.rand ?? Math.random);
 }
 
-// The `keep` creatives to have downloaded and ready, most wanted first: each placement's
-// likeliest (so none is left with nothing it can show), then the likeliest of the rest.
-// `placements` is the host's { name: { maxSecs, kinds } }; the rest as for eligible().
+// The `keep` creatives to have downloaded and ready, most wanted first: each placement's first (so none is left with
+// nothing it can show), then the rest. `placements` is the host's { name: { maxSecs, kinds } }; the rest as for eligible().
+// In an order drawn by chance, once for this player (`history.seed`): each ad as likely to come early as it is to be
+// shown, and in the same order session after session while what can be shown stays the same, so nothing is downloaded
+// again and again. Ranked by chance alone, every player would have the same few, and a studio's many ads, each a small
+// chance, would come last. A weighted draw without putting back: each ad's key is a number of its own (of the seed and
+// its id) to the power of one over its chance, highest first (Efraimidis and Spirakis).
 export function wanted({ placements = {}, keep = 3, ...o }) {
-  const byWeight = list => [...list].sort((a, b) => creativeWeight(b, o) - creativeWeight(a, o));
+  const seed = o.history?.seed ?? 0, logs = new Map(), best = new Map(), firsts = [];
+  const log = c => logs.get(c) ?? logs.set(c, Math.log(unit(`${seed}|${c.id}`))).get(c);
+  const byKey = (list, chanceOf) => list.map(c => [c, chanceOf(c) > 0 ? log(c) / chanceOf(c) : -Infinity]).sort((a, b) => b[1] - a[1]).map(([c]) => c);
   const each = Object.values(placements);
-  const lists = (each.length ? each : [{}]).map(placement => byWeight(eligible({ ...o, placement })));
-  const out = new Set(lists.map(list => list[0]).filter(Boolean)), all = byWeight(new Set(lists.flat()));
+  for (const placement of each.length ? each : [{}]) {
+    const list = eligible({ ...o, placement }), chance = chances(list, o);
+    for (const c of list) best.set(c, Math.max(best.get(c) ?? 0, chance.get(c)));
+    if (list.length) firsts.push(byKey(list, c => chance.get(c))[0]);
+  }
+  const all = byKey([...best.keys()], c => best.get(c));
+  const out = new Set(firsts);
   if (o.test) for (const kind of new Set(all.map(c => c.kind))) out.add(all.find(c => c.kind === kind));   // a developer's test: each kind ready to see
   const first = out.size;   // never cut: in a test with more placements than `keep`, a kind left out would never be seen
   for (const c of all) out.add(c);
   return [...out].slice(0, o.test ? Math.max(keep, first) : keep);
+}
+// A number in (0, 1) of a string, the same each time: FNV-1a, then mixed (MurmurHash3's last step), so strings that differ
+// only at the end (a game's ads, a1 and a2) aren't numbers near each other
+function unit(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  h = Math.imul(h ^ h >>> 16, 0x85ebca6b); h = Math.imul(h ^ h >>> 13, 0xc2b2ae35); h ^= h >>> 16;
+  return ((h >>> 0) + 0.5) / 2 ** 32;
 }
 
 // With nothing to play, a game to put on the still card: any the player may be shown, whatever
@@ -133,6 +177,7 @@ export function wanted({ placements = {}, keep = 3, ...o }) {
 export function cardFor({ catalogue, host, rating, age, history, now = Date.now(), rand = Math.random, test = false }) {
   const apps = Object.values(catalogue.apps).filter(a => appOk(a, { host, rating, age, history, now, test }));
   if (!apps.length) return null;
-  const app = weighted(apps, a => appWeight(catalogue, host, a.id), rand).id;
+  const chance = gameChances(apps.map(a => a.id), { catalogue, host });   // as pick() draws a game
+  const app = weighted(apps, a => chance.get(a.id), rand).id;
   return { id: `${app}-card`, app, kind: 'card' };
 }

@@ -183,8 +183,8 @@ typedef NS_ENUM(NSInteger, IndieAdsOpenIn) {
 
 /// wants: and show: in one (0.7.1): the network's ad in this slot if it's the network's turn, and `done` called once, always,
 /// on the main thread. result.shown NO (via nil): show your paid network's ad, whatever the reason (not the network's turn,
-/// nothing to show, before start, another ad up, or one that never appeared). The turn is the network's when a game this
-/// game's studio owes showings has an ad ready (then theirs is shown), else by the share, rolled once here. Declined on the
+/// nothing to show, before start, another ad up, or one that never appeared). The turn is the network's by the share
+/// (higher while this game's studio owes showings), rolled once here. Declined on the
 /// main thread, `done` is called before showIfWanted: returns.
 ///
 ///   [IndieAds showIfWanted:@"FreeCoins" done:^(IndieAdResult* r) { if (r.granted) [self giveCoins]; else if (!r.shown) [self showPaidAd]; }];

@@ -1,18 +1,20 @@
 // ---------- what this player has been shown ----------
 // Kept per host in the host's own storage: when each creative was shown (for its daily cap,
 // and the host's `perDay`), which was last (never twice running), how many of each game's ads
-// were watched to the end (a host can make a collection of it), and each game's fatigue
+// were watched to the end (a host can make a collection of it), a seed for the order ads are downloaded in, and each game's fatigue
 // (exchange.js): showings since its last store tap, how many times it has rested, and until
 // when it rests now. Nothing here leaves the device.
 import { recent, DAY } from './pick.js';
 import { MAX_REST } from './exchange.js';
 import { OURS } from './keys.js';
 
-export function openHistory(storage, key) {
+export function openHistory(storage, key, rand = Math.random) {
   let h;
   try { h = JSON.parse(storage.getItem(key)); } catch { /* unreadable: start again */ }
   h = { shown: {}, last: null, watched: {}, apps: {}, ...h };
   const save = () => { try { storage.setItem(key, JSON.stringify(h)); } catch { /* full or private: it lasts the session */ } };
+  // a number of this player's own, drawn once, for the order their ads are downloaded in (pick.js wanted)
+  if (!Number.isInteger(h.seed)) { h.seed = Math.floor(rand() * 2 ** 32); save(); }
   return {
     get: () => h,
     // a creative of `app` shown; with `fatigue` ({ after, rest, grow }), the `after`th showing

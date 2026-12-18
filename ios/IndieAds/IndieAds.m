@@ -3,7 +3,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import "IndieAdsPrivate.h"
 
-static NSString* const kVersion = @"0.8.0";
+static NSString* const kVersion = @"0.8.1";
 static NSString* const kNetwork = @"https://indieadnetwork.com";   // the network's server (core/catalogue.js NETWORK; npm test checks they're the same)
 
 #define IALog(...) do { if (self.config.log) NSLog(@"[IndieAds] " __VA_ARGS__); } while (0)
@@ -376,9 +376,8 @@ static void OnMain(dispatch_block_t work)
 + (void)showIfWanted:(NSString*)placement reward:(NSString*)reward done:(void (^)(IndieAdResult*))done
 {
     IndieAdDemand* d = [self demandFor:placement];
-    BOOL owed = d.available > 0 && d.owed > 0;   // as core/exchange.js turn()
-    BOOL turn = owed || (d.available > 0 && (double)arc4random() / ((double)UINT32_MAX + 1) < d.share);
-    if (turn && [self show:placement reward:reward owed:owed done:done]) return;
+    BOOL turn = d.available > 0 && (double)arc4random() / ((double)UINT32_MAX + 1) < d.share;   // as core/exchange.js turn()
+    if (turn && [self show:placement reward:reward owed:NO done:done]) return;
     if (done) OnMain(^{ done([IndieAdResult ended:NO]); });
 }
 

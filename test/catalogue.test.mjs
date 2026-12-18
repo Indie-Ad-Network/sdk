@@ -93,6 +93,14 @@ test("what's read as a list or a number and isn't one drops its creative, not ev
   assert.deepEqual(cat.dropped, ['creative l: langs must be a list of strings', 'creative h: hosts must be a list of strings', 'creative n: langs must be a list of strings', 'creative w: weight must be a number, 0 or more', 'creative b: bytes must be a number, 0 or more']);
 });
 
+test("a game's part and bid that aren't numbers, 0 or more, are left out, and the game kept", () => {
+  const [id, app] = Object.entries(good.apps)[0];
+  const cat = validate({ ...good, apps: { ...good.apps, [id]: { ...app, part: '0.5', bid: -1 } } });
+  assert.ok(cat.apps[id] && !('part' in cat.apps[id]) && !('bid' in cat.apps[id]));
+  assert.deepEqual(cat.dropped, [`app ${id}: its part isn't a number, 0 or more, and is left out`, `app ${id}: its bid isn't a number, 0 or more, and is left out`]);
+  assert.equal(validate({ ...good, apps: { ...good.apps, [id]: { ...app, part: 0.5, bid: 2 } } }).apps[id].part, 0.5);
+});
+
 test("the shim says 'ready' to each who asks, once, however many ask", async () => {
   const saved = Object.fromEntries(['window', 'parent', 'addEventListener', 'innerWidth', 'innerHeight'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   const win = { localStorage: { length: 0 }, sessionStorage: { length: 0 } };
@@ -129,8 +137,9 @@ test('a playable may load what is written into it and nothing fetched: its polic
 test('history: showings a day old stop counting; the last shown and the watched are kept', () => {
   const storage = memory(), h = openHistory(storage, 'houseAds.tca'), T = 1e12;
   h.shown('a', T); h.shown('b', T + 1000); h.shown('a', T + DAY + 500); h.watched('tcb'); h.watched('tcb');
-  const back = openHistory(storage, 'houseAds.tca').get();
+  const { seed, ...back } = openHistory(storage, 'houseAds.tca').get();
   assert.deepEqual(back, { shown: { b: [T + 1000], a: [T + DAY + 500] }, last: 'a', watched: { tcb: 2 }, apps: {} });
+  assert.ok(Number.isInteger(seed) && seed === h.get().seed, "the player's seed is drawn once, and kept");
 });
 
 test("history: a game shown `after` times with no store tap rests, longer each time; a tap starts it over", () => {

@@ -19,7 +19,7 @@ const ASPECTS = ['9:16', '16:9'];
 // What's read of a creative as the type it should be, with no second look (pick.js, cache.js): a creative with
 // one of these as something else is dropped, where it would have stopped, or skewed, every ad.
 const strings = x => Array.isArray(x) && x.every(s => typeof s === 'string'), count = x => Number.isFinite(x) && x >= 0;
-const TYPED = { langs: [strings, 'a list of strings'], hosts: [strings, 'a list of strings'], weight: [count, 'a number, 0 or more'], capPerDay: [count, 'a number, 0 or more'], bytes: [count, 'a number, 0 or more'] };
+const TYPED = { langs: [strings, 'a list of strings'], hosts: [strings, 'a list of strings'], weight: [count, 'a number, 0 or more'], inGame: [count, 'a number, 0 or more'], capPerDay: [count, 'a number, 0 or more'], bytes: [count, 'a number, 0 or more'] };
 // How a creative asks to be shown, beyond the player's own way (0.5.0): endCard, storeButton, and for a video loop,
 // tap, overrun, fade, backdrop, (0.6.3) skipFrom and (0.6.8) aspectOnly, each as schema/catalogue.schema.json describes it (test/catalogue.test.mjs holds
 // these to the schema's bounds). Each is optional, and none is a reason to lose an ad: one that can't be read is left
@@ -126,6 +126,7 @@ export function validate(raw, base) {
     if (!a.ios?.id && !a.android?.package && !page) { why('app', id, 'on neither store, and no page of its own'); continue; }
     const links = typeof a.tracking === 'string' ? [a.tracking] : Object.values(a.tracking ?? {});
     if (links.some(l => typeof l !== 'string' || !/^https:\/\/\S+$/.test(l))) { delete rest.tracking; dropped.push(`app ${id}: its tracking link isn't https, and is left out`); }   // the store's own link instead
+    for (const k of ['part', 'bid']) if (rest[k] != null && !count(rest[k])) { delete rest[k]; dropped.push(`app ${id}: its ${k} isn't a number, 0 or more, and is left out`); }   // as pick.js reads them, with no second look
     apps[id] = { ...rest, ...(page && { web }), id, own: !!a.own, under13: !!(a.under13 ?? a.own), icon: url(a.icon), art: url(a.art) };
   }
   for (const c of Array.isArray(raw.creatives) ? raw.creatives : []) {

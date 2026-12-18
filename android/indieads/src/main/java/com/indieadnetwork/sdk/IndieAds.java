@@ -51,7 +51,7 @@ import java.util.UUID;
  */
 public final class IndieAds {
 
-    public static final String VERSION = "0.8.0";
+    public static final String VERSION = "0.8.1";
 
     /** What the SDK says of itself, for a game that wants to hear it. Every method may be left out. Main thread. */
     public static abstract class Listener {
@@ -185,8 +185,7 @@ public final class IndieAds {
      * wants and show in one (0.7.1): the network's ad in this slot if it's the network's turn, and `done` called once,
      * always, on the main thread. result.shown false (via null): show your paid network's ad, whatever the reason (not the
      * network's turn, nothing to show, before init, another ad up, or one that never appeared). The turn is the network's
-     * when a game this game's studio owes showings has an ad ready (then theirs is shown), else by the share, rolled once
-     * here. Declined on the main thread, `done` is called before showIfWanted returns.
+     * by the share (higher while this game's studio owes showings), rolled once here. Declined on the main thread, `done` is called before showIfWanted returns.
      *
      * <pre>
      *   IndieAds.showIfWanted("FreeCoins", result -&gt; { if (result.granted) giveCoins(); else if (!result.shown) showPaidAd(); });
@@ -199,9 +198,8 @@ public final class IndieAds {
     /** `reward`: what watching earns, as the player is told it, for this showing; null for the placement's. */
     public static void showIfWanted(String placement, String reward, final ShowCallback done) {
         IndieAdDemand d = demand(placement);
-        boolean owed = d.available > 0 && d.owed > 0;   // as core/exchange.js turn()
-        boolean turn = owed || (d.available > 0 && Math.random() < d.share);
-        if (turn && show(placement, reward, owed, done)) return;
+        boolean turn = d.available > 0 && Math.random() < d.share;   // as core/exchange.js turn()
+        if (turn && show(placement, reward, false, done)) return;
         if (done != null) onMain(new Runnable() { @Override public void run() { done.onDone(IndieAdResult.ended(false)); } });
     }
 

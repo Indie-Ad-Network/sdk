@@ -424,17 +424,16 @@ namespace IndieAdNetwork
 
 		/// Wants and Show in one (0.7.1): the network's ad in this slot if it's the network's turn, and `done` called once,
 		/// always. result.shown false (via null): show your paid network's ad, whatever the reason (not the network's turn,
-		/// nothing to show, before Init, another ad up, or one that never appeared). The turn is the network's when a game this
-		/// game's studio owes showings has an ad ready (then theirs is shown), else by the share, rolled once here. Declined, `done`
+		/// nothing to show, before Init, another ad up, or one that never appeared). The turn is the network's by the share
+		/// (higher while this game's studio owes showings), rolled once here. Declined, `done`
 		/// is called before ShowIfWanted returns.
 		///
 		///   IndieAds.ShowIfWanted("FreeCoins", r => { if (r.granted) GiveCoins(); else if (!r.shown) ShowPaidAd(); });
 		public static void ShowIfWanted(string placement, Action<IndieAdResult> done, string reward = null)
 		{
 			IndieAdDemand demand = Demand(placement);
-			bool owed = demand.available > 0 && demand.owed > 0;   // as core/exchange.js turn()
-			bool turn = owed || (demand.available > 0 && UnityEngine.Random.value < demand.share);
-			if (turn && instance != null && instance.DoShow(placement, done, reward, owed)) return;
+			bool turn = demand.available > 0 && UnityEngine.Random.value < demand.share;   // as core/exchange.js turn()
+			if (turn && instance != null && instance.DoShow(placement, done, reward, false)) return;
 			done?.Invoke(default(IndieAdResult));
 		}
 

@@ -36,12 +36,9 @@
 //
 // `paid()` resolves { granted } once its ad has been shown and closed, or null (or rejects) when
 // it has none to show. The order, each time (exchange.js turn()):
-//   1. a game we owe showings (the ingest's /mix says which), if one of its ads is ready: that
-//   2. else the house's share of the slots, by chance
-//   3. else the paid network's; and if it has none, a house ad after all, the still card at worst
-// `via` is 'house' or 'paid'. Every limit on what a player is shown still holds, for a game
-// owed as for any other: a creative's `capPerDay`, a game's rest, the player's `perDay`. Past
-// them it isn't ready, so it isn't first (test/exchange.test.mjs), and the slot is rolled for. ads.demand('saveMe') is the same
+//   1. the house's share of the slots, by chance: more of them while this studio owes showings, the games owed likelier
+//   2. else the paid network's; and if it has none, a house ad after all, the still card at worst
+// `via` is 'house' or 'paid'. ads.demand('saveMe') is the same
 // question without the showing, for a host that would sooner do it itself:
 //
 //   const { share, available, owed } = await ads.demand('saveMe');
@@ -134,7 +131,7 @@ export function createIndieAds({ host, rating = null, catalogue, placements = {}
   const [named, fallback] = [catalogue].flat(), url = named ?? `${NETWORK}/catalogue.json`, ours = path => named == null ? NETWORK + path : null;
   const ingest = https('ingest', ingestAt === undefined ? ours('/e') : ingestAt), mixUrl = https('mix', mixFrom === undefined ? ours('/mix') : mixFrom);
   const shell = { ...WEB, ...native }, inApp = !!native.openStore;
-  const history = openHistory(storage, OURS + host);
+  const history = openHistory(storage, OURS + host, rand);
   const reporter = ingest ? createReporter({ url: String(ingest), host, os, storage, fetch }) : null;
   // an event, to the host's analytics and the package's own: what happened, and to which creative of which game
   const tell = (event, placement, creative, app, fields) => {
@@ -272,9 +269,7 @@ export function createIndieAds({ host, rating = null, catalogue, placements = {}
     among &&= new Set(among);
     try {
       if (paid) {
-        const asked = await demand(placement), whose = turn(asked, rand);
-        if (whose === 'owed') among = new Set(asked.owed);   // the game owed, not merely likelier
-        else if (!whose) {
+        if (!turn(await demand(placement), rand)) {
           const out = await Promise.resolve().then(paid).catch(err => { console.warn(`[indie-ads] paid: ${err?.message ?? err}`); return null; });
           if (out) { tell('paid', placement); return { ...nothing(!!out.granted && !interstitial), shown: true, via: 'paid' }; }   // counted, as a slot the house didn't take
         }   // it had none: a house ad after all

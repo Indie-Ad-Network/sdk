@@ -46,7 +46,7 @@ IndieAds.showIfWanted("FreeCoins", result -> {
 });
 ```
 
-`showIfWanted` is the whole of a slot: it decides whose turn it is (a game your studio owes showings first, else the share, rolled once), shows the network's ad on its turn, and calls back exactly once, on the main thread, whatever happens. `result.via` is `"house"` when the network's ad was shown. A game that decides for itself asks `wants` and then calls `show`, which returns false when nothing will be shown (and then calls nothing back). The rest is as the [Unity package](../unity/README.md) says, method for method in camelCase: `demand`, `offered`, `setTest`, `setConsent`, `cmpConsent`, `getMoreGamesUrl`, `showMoreGames(OpenIn.GAME)`, `getInstallCampaign`, `shutdown`, and on the listener `onEvent` and `onDemandChanged`. `setMuted` and `setLanguage` take what Unity asks through a function, for the next ad.
+`showIfWanted` is the whole of a slot: it decides whose turn it is (by the share, rolled once), shows the network's ad on its turn, and calls back exactly once, on the main thread, whatever happens. `result.via` is `"house"` when the network's ad was shown. A game that decides for itself asks `wants` and then calls `show`, which returns false when nothing will be shown (and then calls nothing back). The rest is as the [Unity package](../unity/README.md) says, method for method in camelCase: `demand`, `offered`, `setTest`, `setConsent`, `cmpConsent`, `getMoreGamesUrl`, `showMoreGames(OpenIn.GAME)`, `getInstallCampaign`, `shutdown`, and on the listener `onEvent` and `onDemandChanged`. `setMuted` and `setLanguage` take what Unity asks through a function, for the next ad.
 
 ### Threads
 
