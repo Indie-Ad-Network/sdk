@@ -12,9 +12,10 @@ export function openHistory(storage, key, rand = Math.random) {
   let h;
   try { h = JSON.parse(storage.getItem(key)); } catch { /* unreadable: start again */ }
   h = { shown: {}, last: null, watched: {}, apps: {}, ...h };
-  const save = () => { try { storage.setItem(key, JSON.stringify(h)); } catch { /* full or private: it lasts the session */ } };
-  // a number of this player's own, drawn once, for the order their ads are downloaded in (pick.js wanted)
-  if (!Number.isInteger(h.seed)) { h.seed = Math.floor(rand() * 2 ** 32); save(); }
+  const save = () => { try { storage.setItem(key, JSON.stringify(h)); return true; } catch { return false; /* full or private: it lasts the session */ } };
+  // a number of this player's own, drawn once, for the order their ads are downloaded in (pick.js wanted). One that can't
+  // be kept is 0, the same every session: a new one each time would download other ads each time
+  if (!Number.isInteger(h.seed)) { h.seed = Math.floor(rand() * 2 ** 32); if (!save()) h.seed = 0; }
   return {
     get: () => h,
     // a creative of `app` shown; with `fatigue` ({ after, rest, grow }), the `after`th showing

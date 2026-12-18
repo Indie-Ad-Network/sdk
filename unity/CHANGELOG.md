@@ -6,6 +6,11 @@ The repository has one version, [Semantic Versioning](https://semver.org), and a
 
 Two numbers are not this one, and change only when a format does: `VERSION` in `core/wire.js` (what games send the ingest) and the catalogue's `version`. Games already released go on sending and reading the old ones.
 
+## [Unreleased]
+
+### Fixed
+- **A player whose storage can't be written is downloaded the same ads ahead each session.** Their seed for the order ads are downloaded in (0.8.1) couldn't be kept, so a new one was drawn every session, and other ads were downloaded each time. One that can't be kept is now 0, the same every session.
+
 ## [0.8.1] - 2026-12-18
 
 ### Changed

@@ -142,6 +142,13 @@ test('history: showings a day old stop counting; the last shown and the watched 
   assert.ok(Number.isInteger(seed) && seed === h.get().seed, "the player's seed is drawn once, and kept");
 });
 
+test("history: a seed that can't be kept is the same every session, so the same ads are downloaded each time", () => {
+  const full = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } };
+  const seeds = [0.3, 0.7].map(r => openHistory(full, 'houseAds.tca', () => r).get().seed);
+  assert.deepEqual(seeds, [0, 0]);
+  assert.notEqual(openHistory(memory(), 'houseAds.tca', () => 0.3).get().seed, 0, 'one that is kept is drawn');
+});
+
 test("history: a game shown `after` times with no store tap rests, longer each time; a tap starts it over", () => {
   const storage = memory(), h = openHistory(storage, 'houseAds.tca'), T = 1e12, fatigue = { after: 3, rest: 14, grow: 2 };
   const show = (n, at) => { for (let i = 0; i < n; i++) h.shown('x', at + i, { app: 'tcb', fatigue }); };
